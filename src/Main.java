@@ -199,7 +199,7 @@ public class Calculator {
             for (double[] row : data) {
                 if (row.length != this.cols) {
                     throw new IllegalArgumentException("All rows must have the same number of columns");
-            }
+                }
             }
             this.m = deepCopy(data);
         }
@@ -332,7 +332,7 @@ public class Calculator {
 
         Matrix inverse() {
             if (rows != cols) {
-                throw новых IllegalArgumentException("Only square matrices can be inverted");
+                throw new IllegalArgumentException("Only square matrices can be inverted");
             }
             double determinant = det();
             if (Math.abs(determinant) < 1e-12) {
@@ -423,7 +423,7 @@ public class Calculator {
                     }
                 }
                 if (leadCol == -1) continue;
-                for (int i2 = r - 1; i2 >= 0; i2++) {
+                for (int i2 = r - 1; i2 >= 0; i2--) {
                     double factor = a[i2][leadCol];
                     for (int j = 0; j < cols; j++) {
                         a[i2][j] -= factor * a[r][j];
@@ -433,7 +433,7 @@ public class Calculator {
             return new Matrix(a);
         }
 
-        // --- Rank (NEW) ---
+        // --- Rank ---
         int rank() {
             double[][] ref = rowEchelonForm().m;
             int rank = 0;
@@ -490,7 +490,7 @@ public class Calculator {
             if (rows != cols || y.getDim() != rows) {
                 throw new IllegalArgumentException("Invalid dimensions for backward substitution");
             }
-            double[] x = new double[rows теряют;
+            double[] x = new double[rows];
             double[][] u = m;
             for (int i = rows - 1; i >= 0; i--) {
                 double sum = y.v[i];
@@ -539,7 +539,8 @@ public class Calculator {
     private static final String CMD_RREF = "/rref";
     private static final String CMD_SOLVE = "/solve";
     private static final String CMD_RANK = "/rank";
-    private static final String CMD_DERIVATIVE = "/derivative"; // Новая команда
+    private static final String CMD_DERIVATIVE = "/derivative";
+    private static final String CMD_INTEGRATE = "/integrate";
 
     private static final Set<String> RESERVED_NAMES = Set.of("ans", "pi", "e", "phi", "gamma", "x");
 
@@ -568,6 +569,7 @@ public class Calculator {
                 System.out.println("New: /solve <matrix_A> <vector_b> (Solves Ax = b using LU decomposition)");
                 System.out.println("New: /rank <matrix> (Computes the rank of a matrix)");
                 System.out.println("New: /derivative <expression> <point> (Numerical derivative at point)");
+                System.out.println("New: /integrate <expression> <a> <b> (Numerical integral via Simpson's rule)");
                 continue;
             }
 
@@ -760,8 +762,45 @@ public class Calculator {
                     System.err.printf("! Error: %s%n", ex.getMessage());
                 }
             }
+            case CMD_INTEGRATE -> {
+                if (arg == null) {
+                    System.out.println("! Usage: /integrate <expression> <a> <b>");
+                    return;
+                }
+                String[] argsArr = arg.split("\\s+");
+                if (argsArr.length != 3) {
+                    System.out.println("! Usage: /integrate <expression> <a> <b>");
+                    return;
+                }
+                String expr = argsArr[0];
+                try {
+                    double a = Double.parseDouble(argsArr[1]);
+                    double b = Double.parseDouble(argsArr[2]);
+                    double integral = simpson(expr, a, b, 1000);
+                    System.out.println("=> " + formatDouble(integral));
+                    commandLog.add(line + " = " + formatDouble(integral));
+                    lastResult = integral;
+                } catch (NumberFormatException e) {
+                    System.err.println("! Bounds must be valid numbers");
+                } catch (ArithmeticException | IllegalArgumentException ex) {
+                    System.err.printf("! Error: %s%n", ex.getMessage());
+                }
+            }
             default -> System.err.println("! Unknown command: " + cmd);
         }
+    }
+
+    // --- Numerical integration (Simpson's rule) ---
+    private double simpson(String expression, double a, double b, int n) {
+        if (n % 2 == 1) n++; // Simpson requires even number of intervals
+        double h = (b - a) / n;
+        double sum = evaluateAt(expression, a) + evaluateAt(expression, b);
+        for (int i = 1; i < n; i++) {
+            double x = a + i * h;
+            double weight = (i % 2 == 0) ? 2.0 : 4.0;
+            sum += weight * evaluateAt(expression, x);
+        }
+        return sum * h / 3.0;
     }
 
     // Вспомогательный метод для вычисления выражения при конкретном значении переменной x
