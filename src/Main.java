@@ -77,6 +77,9 @@ public class Calculator {
             return new Complex((re * o.re + im * o.im) / denom, (im * o.re - re * o.im) / denom);
         }
 
+        // NEW: conjugate a - bi
+        Complex conjugate() { return new Complex(re, -im); }
+
         Complex pow(double exponent) {
             double r = Math.hypot(re, im);
             double theta = Math.atan2(im, re);
@@ -160,6 +163,19 @@ public class Calculator {
             double sum = 0;
             for (double val : v) sum += val * val;
             return Math.sqrt(sum);
+        }
+
+        // NEW: angle in radians between this and o
+        double angle(Vector o) {
+            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            double n1 = this.norm();
+            double n2 = o.norm();
+            if (n1 < 1e-12 || n2 < 1e-12) {
+                throw new ArithmeticException("Cannot compute angle with a zero vector");
+            }
+            double cos = this.dot(o) / (n1 * n2);
+            cos = Math.max(-1.0, Math.min(1.0, cos));
+            return Math.acos(cos);
         }
 
         Vector projectOnto(Vector o) {
@@ -350,6 +366,15 @@ public class Calculator {
             return new Matrix(inv);
         }
 
+        // NEW: cofactor (signed minor) at (i, j)
+        double cofactor(int i, int j) {
+            if (i < 0 || i >= rows || j < 0 || j >= cols) {
+                throw new IndexOutOfBoundsException("Cofactor indices out of bounds");
+            }
+            double sign = ((i + j) % 2 == 0) ? 1.0 : -1.0;
+            return sign * minor(i, j).det();
+        }
+
         private Matrix minor(int skipRow, int skipCol) {
             double[][] res = new double[rows - 1][cols - 1];
             int r = 0;
@@ -524,12 +549,15 @@ public class Calculator {
     // --- State ---
     private Double lastResult = null;
     private final List<String> commandLog = new ArrayList<>();
+    // NEW: history that survives /reset
+    private final List<String> persistentHistory = new ArrayList<>();
     private final Map<String, Object> variables = new HashMap<>();
 
     // --- REPL Constants ---
     private static final String CMD_EXIT = "/exit";
     private static final String CMD_HELP = "/help";
     private static final String CMD_RESET = "/reset";
+    private static final String CMD_CLEAR_HISTORY = "/clear-history";
     private static final String CMD_LOG = "/log";
     private static final String CMD_LOGR = "/logr";
     private static final String CMD_DEL = "/del";
@@ -570,6 +598,7 @@ public class Calculator {
                 System.out.println("New: /rank <matrix> (Computes the rank of a matrix)");
                 System.out.println("New: /derivative <expression> <point> (Numerical derivative at point)");
                 System.out.println("New: /integrate <expression> <a> <b> (Numerical integral via Simpson's rule)");
+                System.out.println("New: /clear-history (wipes persistent command history)");
                 continue;
             }
 
@@ -599,11 +628,24 @@ public class Calculator {
         String arg = parts.length > 1 ? parts[1] : null;
 
         switch (cmd) {
-            case CMD_LOG -> commandLog.forEach(System.out::println);
+            case CMD_LOG -> {
+                if (persistentHistory.isEmpty()) {
+                    System.out.println("(persistent history is empty)");
+                } else {
+                    persistentHistory.forEach(System.out::println);
+                }
+                commandLog.forEach(System.out::println);
+            }
             case CMD_LOGR -> {
+                List<String> combined = new ArrayList<>(persistentHistory);
                 List<String> reversed = new ArrayList<>(commandLog);
                 Collections.reverse(reversed);
-                reversed.forEach(System.out::println);
+                combined.addAll(reversed);
+                combined.forEach(System.out::println);
+            }
+            case CMD_CLEAR_HISTORY -> {
+                persistentHistory.clear();
+                System.out.println("Persistent history cleared.");
             }
             case CMD_DEL -> {
                 if (arg == null) {
