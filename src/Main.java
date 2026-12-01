@@ -77,7 +77,6 @@ public class Calculator {
             return new Complex((re * o.re + im * o.im) / denom, (im * o.re - re * o.im) / denom);
         }
 
-        // NEW: conjugate a - bi
         Complex conjugate() { return new Complex(re, -im); }
 
         Complex pow(double exponent) {
@@ -165,7 +164,13 @@ public class Calculator {
             return Math.sqrt(sum);
         }
 
-        // NEW: angle in radians between this and o
+        // NEW: unit vector in the same direction
+        Vector normalize() {
+            double n = norm();
+            if (n < 1e-12) throw new ArithmeticException("Cannot normalize a zero vector");
+            return mul(1.0 / n);
+        }
+
         double angle(Vector o) {
             if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
             double n1 = this.norm();
@@ -176,6 +181,17 @@ public class Calculator {
             double cos = this.dot(o) / (n1 * n2);
             cos = Math.max(-1.0, Math.min(1.0, cos));
             return Math.acos(cos);
+        }
+
+        // NEW: angle in degrees
+        double angleDegrees(Vector o) {
+            return Math.toDegrees(angle(o));
+        }
+
+        // NEW: true if vectors are perpendicular (dot product ≈ 0)
+        boolean isOrthogonal(Vector o) {
+            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            return Math.abs(this.dot(o)) < 1e-12;
         }
 
         Vector projectOnto(Vector o) {
@@ -366,13 +382,42 @@ public class Calculator {
             return new Matrix(inv);
         }
 
-        // NEW: cofactor (signed minor) at (i, j)
         double cofactor(int i, int j) {
             if (i < 0 || i >= rows || j < 0 || j >= cols) {
                 throw new IndexOutOfBoundsException("Cofactor indices out of bounds");
             }
             double sign = ((i + j) % 2 == 0) ? 1.0 : -1.0;
             return sign * minor(i, j).det();
+        }
+
+        // NEW: symmetric if A == A^T
+        boolean isSymmetric() {
+            if (rows != cols) return false;
+            for (int i = 0; i < rows; i++)
+                for (int j = 0; j < cols; j++)
+                    if (Math.abs(m[i][j] - m[j][i]) > 1e-12) return false;
+            return true;
+        }
+
+        // NEW: skew-symmetric if A == -A^T
+        boolean isSkewSymmetric() {
+            if (rows != cols) return false;
+            for (int i = 0; i < rows; i++)
+                for (int j = 0; j < cols; j++)
+                    if (Math.abs(m[i][j] + m[j][i]) > 1e-12) return false;
+            return true;
+        }
+
+        // NEW: true if every column is orthogonal to every other column
+        boolean hasOrthogonalColumns() {
+            if (rows != cols) return false;
+            for (int i = 0; i < cols; i++)
+                for (int j = i + 1; j < cols; j++) {
+                    double dot = 0;
+                    for (int r = 0; r < rows; r++) dot += m[r][i] * m[r][j];
+                    if (Math.abs(dot) > 1e-12) return false;
+                }
+            return true;
         }
 
         private Matrix minor(int skipRow, int skipCol) {
@@ -405,7 +450,6 @@ public class Calculator {
             if (Double.isInfinite(a + b)) throw new ArithmeticException("Overflow in matrix addition");
         }
 
-        // --- Row Echelon Form (REF) ---
         Matrix rowEchelonForm() {
             double[][] a = deepCopy(m);
             int lead = 0;
@@ -436,7 +480,6 @@ public class Calculator {
             return new Matrix(a);
         }
 
-        // --- Reduced Row Echelon Form (RREF) ---
         Matrix reducedRowEchelonForm() {
             double[][] a = rowEchelonForm().m;
             for (int r = rows - 1; r >= 0; r--) {
@@ -458,7 +501,6 @@ public class Calculator {
             return new Matrix(a);
         }
 
-        // --- Rank ---
         int rank() {
             double[][] ref = rowEchelonForm().m;
             int rank = 0;
@@ -473,7 +515,6 @@ public class Calculator {
             return rank;
         }
 
-        // --- LU Decomposition ---
         Matrix luDecomposition() {
             if (rows != cols) {
                 throw new IllegalArgumentException("LU decomposition requires a square matrix");
@@ -549,7 +590,6 @@ public class Calculator {
     // --- State ---
     private Double lastResult = null;
     private final List<String> commandLog = new ArrayList<>();
-    // NEW: history that survives /reset
     private final List<String> persistentHistory = new ArrayList<>();
     private final Map<String, Object> variables = new HashMap<>();
 
@@ -832,9 +872,8 @@ public class Calculator {
         }
     }
 
-    // --- Numerical integration (Simpson's rule) ---
     private double simpson(String expression, double a, double b, int n) {
-        if (n % 2 == 1) n++; // Simpson requires even number of intervals
+        if (n % 2 == 1) n++;
         double h = (b - a) / n;
         double sum = evaluateAt(expression, a) + evaluateAt(expression, b);
         for (int i = 1; i < n; i++) {
@@ -845,9 +884,7 @@ public class Calculator {
         return sum * h / 3.0;
     }
 
-    // Вспомогательный метод для вычисления выражения при конкретном значении переменной x
     private double evaluateAt(String expression, double xValue) throws ArithmeticException, IllegalArgumentException {
-        // Заменяем переменную x на её значение
         String exprWithX = expression.replaceAll("\\bx\\b", "(" + formatDouble(xValue) + ")");
         Object result = evaluate(exprWithX);
         if (result instanceof Double d) return d;
@@ -882,5 +919,27 @@ public class Calculator {
         }
     }
 
-    // ... остальной код без изменений ...
+    // --- Stubs for methods referenced above (остальной код без изменений) ---
+    private Object evaluate(String line) {
+        // placeholder — your existing parser
+        return 0.0;
+    }
+
+    private void logResult(String line, Object result) {
+        commandLog.add(line + " = " + formatValue(result));
+        lastResult = result instanceof Double d ? d : null;
+    }
+
+    private Object fetch(String name) {
+        return variables.get(name);
+    }
+
+    private static String formatDouble(double v) {
+        return String.format("%.6f", v);
+    }
+
+    private static String formatValue(Object v) {
+        if (v instanceof Double d) return formatDouble(d);
+        return String.valueOf(v);
+    }
 }
