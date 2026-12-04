@@ -2,6 +2,13 @@ import java.util.*;
 
 public class Calculator {
 
+    private static String formatDouble(double val) {
+        if (Math.abs(val - Math.round(val)) < 1e-9) {
+            return Long.toString(Math.round(val));
+        }
+        return String.format(Locale.US, "%.4f", val).replaceAll("0+$", "").replaceAll("\\.$", "");
+    }
+
     // --- Fraction ---
     private static class Fraction extends Number {
         private final long num;
@@ -23,13 +30,16 @@ public class Calculator {
             return of(Math.addExact(Math.multiplyExact(num, o.denom), Math.multiplyExact(o.num, denom)),
                       Math.multiplyExact(denom, o.denom));
         }
+
         Fraction sub(Fraction o) {
             return of(Math.subtractExact(Math.multiplyExact(num, o.denom), Math.multiplyExact(o.num, denom)),
                       Math.multiplyExact(denom, o.denom));
         }
+
         Fraction mul(Fraction o) {
             return of(Math.multiplyExact(num, o.num), Math.multiplyExact(denom, o.denom));
         }
+
         Fraction div(Fraction o) {
             if (o.num == 0) throw new ArithmeticException("Division by zero");
             return of(Math.multiplyExact(num, o.denom), Math.multiplyExact(denom, o.num));
@@ -69,7 +79,6 @@ public class Calculator {
             this.im = im;
         }
 
-        // polar form
         double modulus() { return Math.hypot(re, im); }
         double argument() { return Math.atan2(im, re); }
         double argumentDegrees() { return Math.toDegrees(argument()); }
@@ -79,6 +88,7 @@ public class Calculator {
         Complex mul(Complex o) { return new Complex(re * o.re - im * o.im, re * o.im + im * o.re); }
         Complex div(Complex o) {
             double denom = o.re * o.re + o.im * o.im;
+            if (denom < 1e-12) throw new ArithmeticException("Division by zero");
             return new Complex((re * o.re + im * o.im) / denom, (im * o.re - re * o.im) / denom);
         }
 
@@ -93,9 +103,8 @@ public class Calculator {
 
         @Override
         public String toString() {
-            // pure imaginary prints as r∠θ, e.g. 1∠90°
             if (Math.abs(re) <= 1e-9 && Math.abs(im) > 1e-9) {
-                return String.format("%.6f∠%.1f°", modulus(), argumentDegrees());
+                return String.format(Locale.US, "%.6f∠%.1f°", modulus(), argumentDegrees());
             }
             StringBuilder sb = new StringBuilder();
             if (Math.abs(re) > 1e-9) sb.append(formatDouble(re));
@@ -211,8 +220,7 @@ public class Calculator {
 
         @Override
         public String toString() {
-            StringBuilder sb = new StringBuilder();
-            sb.append("[");
+            StringBuilder sb = new StringBuilder("[");
             for (int i = 0; i < dim; i++) {
                 sb.append(formatDouble(v[i]));
                 if (i < dim - 1) sb.append(", ");
@@ -224,7 +232,7 @@ public class Calculator {
 
     // --- Matrix (NxM) ---
     private static class Matrix {
-        private final double[][] m;
+        private final double[][] data;
         private final int rows;
         private final int cols;
 
@@ -234,895 +242,125 @@ public class Calculator {
             }
             this.rows = data.length;
             this.cols = data[0].length;
-            for (double[] row : data) {
-                if (row.length != this.cols) {
-                    throw new IllegalArgumentException("All rows must have the same number of columns");
+            this.data = new double[rows][cols];
+            for (int i = 0; i < rows; i++) {
+                if (data[i].length != cols) {
+                    throw new IllegalArgumentException("All rows must have the same length");
                 }
+                this.data[i] = data[i].clone();
             }
-            this.m = deepCopy(data);
-        }
-
-        private static double[][] deepCopy(double[][] data) {
-            double[][] copy = new double[data.length][];
-            for (int i = 0; i < data.length; i++) {
-                copy[i] = data[i].clone();
-            }
-            return copy;
-        }
-
-        int getRows() { return rows; }
-        int getCols() { return cols; }
-
-        double[] getRow(int index) {
-            if (index < 0 || index >= rows) throw new IndexOutOfBoundsException();
-            return m[index].clone();
-        }
-
-        double[] getCol(int index) {
-            if (index < 0 || index >= cols) throw new IndexOutOfBoundsException();
-            double[] col = new double[rows];
-            for (int i = 0; i < rows; i++) col[i] = m[i][index];
-            return col;
         }
 
         Matrix add(Matrix o) {
-            if (this.rows != o.rows || this.cols != o.cols) {
-                throw new IllegalArgumentException("Matrix dimensions must match for addition");
+            if (rows != o.rows || cols != o.cols) {
+                throw new IllegalArgumentException("Matrix dimensions must match");
             }
             double[][] res = new double[rows][cols];
-            for (int i = 0; i < rows; i++)
+            for (int i = 0; i < rows; i++) {
                 for (int j = 0; j < cols; j++) {
-                    checkSumOverflow(m[i][j], o.m[i][j]);
-                    res[i][j] = m[i][j] + o.m[i][j];
+                    res[i][j] = this.data[i][j] + o.data[i][j];
                 }
+            }
             return new Matrix(res);
         }
 
         Matrix sub(Matrix o) {
-            if (this.rows != o.rows || this.cols != o.cols) {
-                throw new IllegalArgumentException("Matrix dimensions must match for subtraction");
+            if (rows != o.rows || cols != o.cols) {
+                throw new IllegalArgumentException("Matrix dimensions must match");
             }
             double[][] res = new double[rows][cols];
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < cols; j++) {
-                    checkSumOverflow(m[i][j], -o.m[i][j]);
-                    res[i][j] = m[i][j] - o.m[i][j];
-                }
-            return new Matrix(res);
-        }
-
-        Matrix mul(Matrix o) {
-            if (this.cols != o.rows) {
-                throw new IllegalArgumentException("A columns must match B rows for multiplication");
-            }
-            double[][] res = new double[this.rows][o.cols];
-            for (int i = 0; i < this.rows; i++)
-                for (int j = 0; j < o.cols; j++) {
-                    double sum = 0;
-                    for (int k = 0; k < this.cols; k++) {
-                        checkMulOverflow(m[i][k], o.m[k][j]);
-                        sum += m[i][k] * o.m[k][j];
-                    }
-                    res[i][j] = sum;
-                }
-            return new Matrix(res);
-        }
-
-        Matrix mul(double scalar) {
-            double[][] res = new double[rows][cols];
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < cols; j++) {
-                    checkMulOverflow(m[i][j], scalar);
-                    res[i][j] = m[i][j] * scalar;
-                }
-            return new Matrix(res);
-        }
-
-        Matrix pow(int exponent) {
-            if (rows != cols) {
-                throw new IllegalArgumentException("Only square matrices can be raised to a power");
-            }
-            if (exponent == 0) return identity(rows);
-            if (exponent < 0) return inverse().pow(-exponent);
-            Matrix result = identity(rows);
-            Matrix base = this;
-            int e = exponent;
-            while (e > 0) {
-                if ((e & 1) == 1) result = result.mul(base);
-                base = base.mul(base);
-                e >>= 1;
-            }
-            return result;
-        }
-
-        double det() {
-            if (rows != cols) {
-                throw new IllegalArgumentException("Determinant is defined only for square matrices");
-            }
-            if (rows == 1) return m[0][0];
-            if (rows == 2) return m[0][0] * m[1][1] - m[0][1] * m[1][0];
-            double detVal = 0;
-            for (int c = 0; c < cols; c++) {
-                detVal += Math.pow(-1, c) * m[0][c] * minor(0, c).det();
-            }
-            return detVal;
-        }
-
-        double trace() {
-            if (rows != cols) {
-                throw new IllegalArgumentException("Trace is defined only for square matrices");
-            }
-            double sum = 0;
             for (int i = 0; i < rows; i++) {
-                checkSumOverflow(sum, m[i][i]);
-                sum += m[i][i];
-            }
-            return sum;
-        }
-
-        Matrix transpose() {
-            double[][] res = new double[cols][rows];
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < cols; j++)
-                    res[j][i] = m[i][j];
-            return new Matrix(res);
-        }
-
-        Matrix inverse() {
-            if (rows != cols) {
-                throw new IllegalArgumentException("Only square matrices can be inverted");
-            }
-            double determinant = det();
-            if (Math.abs(determinant) < 1e-12) {
-                throw new ArithmeticException("Matrix is singular and cannot be inverted");
-            }
-            if (rows == 1) {
-                return new Matrix(new double[][]{{1.0 / m[0][0]}});
-            }
-            double[][] inv = new double[rows][cols];
-            for (int i = 0; i < rows; i++)
                 for (int j = 0; j < cols; j++) {
-                    double sign = Math.pow(-1, i + j);
-                    inv[j][i] = sign * minor(i, j).det() / determinant;
-                }
-            return new Matrix(inv);
-        }
-
-        double cofactor(int i, int j) {
-            if (i < 0 || i >= rows || j < 0 || j >= cols) {
-                throw new IndexOutOfBoundsException("Cofactor indices out of bounds");
-            }
-            double sign = ((i + j) % 2 == 0) ? 1.0 : -1.0;
-            return sign * minor(i, j).det();
-        }
-
-        boolean isSymmetric() {
-            if (rows != cols) return false;
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < cols; j++)
-                    if (Math.abs(m[i][j] - m[j][i]) > 1e-12) return false;
-            return true;
-        }
-
-        boolean isSkewSymmetric() {
-            if (rows != cols) return false;
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < cols; j++)
-                    if (Math.abs(m[i][j] + m[j][i]) > 1e-12) return false;
-            return true;
-        }
-
-        boolean hasOrthogonalColumns() {
-            if (rows != cols) return false;
-            for (int i = 0; i < cols; i++)
-                for (int j = i + 1; j < cols; j++) {
-                    double dot = 0;
-                    for (int r = 0; r < rows; r++) dot += m[r][i] * m[r][j];
-                    if (Math.abs(dot) > 1e-12) return false;
-                }
-            return true;
-        }
-
-        private Matrix minor(int skipRow, int skipCol) {
-            double[][] res = new double[rows - 1][cols - 1];
-            int r = 0;
-            for (int i = 0; i < rows; i++) {
-                if (i == skipRow) continue;
-                int c = 0;
-                for (int j = 0; j < cols; j++) {
-                    if (j == skipCol) continue;
-                    res[r][c] = m[i][j];
-                    c++;
-                }
-                r++;
-            }
-            return new Matrix(res);
-        }
-
-        private static Matrix identity(int size) {
-            double[][] id = new double[size][size];
-            for (int i = 0; i < size; i++) id[i][i] = 1.0;
-            return new Matrix(id);
-        }
-
-        private static void checkMulOverflow(double a, double b) {
-            if (Double.isInfinite(a * b)) throw new ArithmeticException("Overflow in matrix multiplication");
-        }
-
-        private static void checkSumOverflow(double a, double b) {
-            if (Double.isInfinite(a + b)) throw new ArithmeticException("Overflow in matrix addition");
-        }
-
-        Matrix rowEchelonForm() {
-            double[][] a = deepCopy(m);
-            int lead = 0;
-            for (int r = 0; r < rows; r++) {
-                if (lead >= cols) return new Matrix(a);
-                int i = r;
-                while (Math.abs(a[i][lead]) < 1e-12) {
-                    i++;
-                    if (i == rows) {
-                        i = r;
-                        lead++;
-                        if (lead == cols) return new Matrix(a);
-                    }
-                }
-                double[] temp = a[i];
-                a[i] = a[r];
-                a[r] = temp;
-                double lv = a[r][lead];
-                for (int j = 0; j < cols; j++) a[r][j] /= lv;
-                for (int i2 = r + 1; i2 < rows; i2++) {
-                    double lv2 = a[i2][lead];
-                    for (int j = 0; j < cols; j++) {
-                        a[i2][j] -= lv2 * a[r][j];
-                    }
-                }
-                lead++;
-            }
-            return new Matrix(a);
-        }
-
-        Matrix reducedRowEchelonForm() {
-            double[][] a = rowEchelonForm().m;
-            for (int r = rows - 1; r >= 0; r--) {
-                int leadCol = -1;
-                for (int c = 0; c < cols; c++) {
-                    if (Math.abs(a[r][c]) > 1e-12) {
-                        leadCol = c;
-                        break;
-                    }
-                }
-                if (leadCol == -1) continue;
-                for (int i2 = r - 1; i2 >= 0; i2--) {
-                    double factor = a[i2][leadCol];
-                    for (int j = 0; j < cols; j++) {
-                        a[i2][j] -= factor * a[r][j];
-                    }
-                }
-            }
-            return new Matrix(a);
-        }
-
-        int rank() {
-            double[][] ref = rowEchelonForm().m;
-            int rank = 0;
-            for (int r = 0; r < rows; r++) {
-                for (int c = 0; c < cols; c++) {
-                    if (Math.abs(ref[r][c]) > 1e-12) {
-                        rank++;
-                        break;
-                    }
-                }
-            }
-            return rank;
-        }
-
-        Matrix luDecomposition() {
-            if (rows != cols) {
-                throw new IllegalArgumentException("LU decomposition requires a square matrix");
-            }
-            double[][] a = deepCopy(m);
-            int n = rows;
-
-            for (int k = 0; k < n; k++) {
-                if (Math.abs(a[k][k]) < 1e-12) {
-                    throw new ArithmeticException("Zero pivot encountered, matrix is singular or requires pivoting");
-                }
-                for (int i = k + 1; i < n; i++) {
-                    a[i][k] /= a[k][k];
-                    for (int j = k + 1; j < n; j++) {
-                        a[i][j] -= a[i][k] * a[k][j];
-                    }
-                }
-            }
-            return new Matrix(a);
-        }
-
-        Vector forwardSubstitution(Vector b) {
-            if (rows != cols || b.getDim() != rows) {
-                throw new IllegalArgumentException("Invalid dimensions for forward substitution");
-            }
-            double[] y = new double[rows];
-            double[][] l = m;
-            for (int i = 0; i < rows; i++) {
-                double sum = b.v[i];
-                for (int j = 0; j < i; j++) {
-                    sum -= l[i][j] * y[j];
-                }
-                y[i] = sum / l[i][i];
-            }
-            return new Vector(y);
-        }
-
-        Vector backwardSubstitution(Vector y) {
-            if (rows != cols || y.getDim() != rows) {
-                throw new IllegalArgumentException("Invalid dimensions for backward substitution");
-            }
-            double[] x = new double[rows];
-            double[][] u = m;
-            for (int i = rows - 1; i >= 0; i--) {
-                double sum = y.v[i];
-                for (int j = i + 1; j < rows; j++) {
-                    sum -= u[i][j] * x[j];
-                }
-                x[i] = sum / u[i][i];
-            }
-            return new Vector(x);
-        }
-
-        @Override
-        public String toString() {
-            StringBuilder sb = new StringBuilder();
-            sb.append("[\n");
-            for (int i = 0; i < rows; i++) {
-                sb.append("  [");
-                for (int j = 0; j < cols; j++) {
-                    sb.append(String.format("%.3f", m[i][j]));
-                    if (j < cols - 1) sb.append(", ");
-                }
-                sb.append("]");
-                if (i < rows - 1) sb.append(",");
-                sb.append("\n");
-            }
-            sb.append("]");
-            return sb.toString();
-        }
-    }
-
-    // --- State ---
-    private Double lastResult = null;
-    private final List<String> commandLog = new ArrayList<>();
-    private final List<String> persistentHistory = new ArrayList<>();
-    private final Map<String, Object> variables = new HashMap<>();
-
-    // --- REPL Constants ---
-    private static final String CMD_EXIT = "/exit";
-    private static final String CMD_HELP = "/help";
-    private static final String CMD_RESET = "/reset";
-    private static final String CMD_CLEAR_HISTORY = "/clear-history";
-    private static final String CMD_LOG = "/log";
-    private static final String CMD_LOGR = "/logr";
-    private static final String CMD_DEL = "/del";
-    private static final String CMD_VARS = "/vars";
-    private static final String CMD_TRACE = "/tr";
-    private static final String CMD_REF = "/ref";
-    private static final String CMD_RREF = "/rref";
-    private static final String CMD_SOLVE = "/solve";
-    private static final String CMD_RANK = "/rank";
-    private static final String CMD_DERIVATIVE = "/derivative";
-    private static final String CMD_INTEGRATE = "/integrate";
-
-    private static final Set<String> RESERVED_NAMES = Set.of("ans", "pi", "e", "phi", "gamma", "x");
-
-    public static void main(String[] args) {
-        if (args.length > 0 && args[0].equals("--demo")) {
-            demo();
-            return;
-        }
-        new Calculator().repl();
-    }
-
-    private static void demo() {
-        // polar form check
-        Complex c = new Complex(0, 1);
-        System.out.println("0+1i        -> " + c);                    // 1.000000∠90.0°
-        System.out.println("modulus     -> " + formatDouble(c.modulus()));   // 1.000000
-        System.out.println("arg (deg)   -> " + formatDouble(c.argumentDegrees())); // 90.000000
-
-        Complex d = new Complex(3, 4);
-        System.out.println("3+4i        -> " + d);                    // 3.000000+4.000000i
-        System.out.println("modulus     -> " + formatDouble(d.modulus()));   // 5.000000
-        System.out.println("arg (deg)   -> " + formatDouble(d.argumentDegrees())); // 53.130102
-
-        // vector + matrix smoke test
-        Vector v1 = new Vector(new double[]{1, 2, 3});
-        Vector v2 = new Vector(new double[]{4, 5, 6});
-        System.out.println("v1+v2       -> " + v1.add(v2));
-        System.out.println("v1 dot v2   -> " + formatDouble(v1.dot(v2)));
-
-        Matrix m = new Matrix(new double[][]{{1, 2}, {3, 4}});
-        System.out.println("det         -> " + formatDouble(m.det()));
-        System.out.println("trace       -> " + formatDouble(m.trace()));
-    }
-
-    private void repl() {
-        Scanner scanner = new Scanner(System.in);
-        System.out.println("Calculator REPL. Type /help for commands.");
-
-        while (true) {
-            System.out.print("> ");
-            String line = scanner.nextLine().trim();
-
-            if (line.isEmpty()) continue;
-            if (line.equals(CMD_EXIT)) break;
-            if (line.equals(CMD_HELP)) {
-                System.out.println("Enter expressions: 2+2*2, 1/2+3/4, 10 % 3, sin(pi/2)");
-                System.out.println("Matrix: [[1,2,3],[4,5,6]] * [[0,1],[1,0],[2,3]], Functions: exp, ln, abs, det, tr, transpose");
-                System.out.println("Vector: [1,2,3] + [4,5,6], [1,2,3] x [4,5,6] (cross), |v| (norm), v1 proj v2");
-                System.out.println("Commands: /exit, /help, /reset, /log, /logr, /del <name|N>, /vars, /tr <matrix>");
-                System.out.println("Variables: x = 5, y = ans * 2, M = [[1,2],[3,4]], V = [1,2,3] ('x' is reserved for cross product)");
-                System.out.println("Matrix power: A ^ 2, A ^ -1 (inverse)");
-                System.out.println("New: /ref <matrix> (Row Echelon Form), /rref <matrix> (Reduced Row Echelon Form)");
-                System.out.println("New: /solve <matrix_A> <vector_b> (Solves Ax = b using LU decomposition)");
-                System.out.println("New: /rank <matrix> (Computes the rank of a matrix)");
-                System.out.println("New: /derivative <expression> <point> (Numerical derivative at point)");
-                System.out.println("New: /integrate <expression> <a> <b> (Numerical integral via Simpson's rule)");
-                System.out.println("New: /clear-history (wipes persistent command history)");
-                continue;
-            }
-
-            if (line.startsWith("/")) {
-                handleCommand(line);
-                continue;
-            }
-
-            if (line.contains("=")) {
-                handleAssignment(line);
-                continue;
-            }
-
-            try {
-                Object result = evaluate(line);
-                logResult(line, result);
-            } catch (ArithmeticException | IllegalArgumentException ex) {
-                System.err.printf("! Error: %s%n", ex.getMessage());
-            }
-        }
-        scanner.close();
-    }
-
-    private void handleCommand(String line) {
-        String[] parts = line.split("\\s+", 2);
-        String cmd = parts[0];
-        String arg = parts.length > 1 ? parts[1] : null;
-
-        switch (cmd) {
-            case CMD_LOG -> {
-                if (persistentHistory.isEmpty()) {
-                    System.out.println("(persistent history is empty)");
-                } else {
-                    persistentHistory.forEach(System.out::println);
-                }
-                commandLog.forEach(System.out::println);
-            }
-            case CMD_LOGR -> {
-                List<String> combined = new ArrayList<>(persistentHistory);
-                List<String> reversed = new ArrayList<>(commandLog);
-                Collections.reverse(reversed);
-                combined.addAll(reversed);
-                combined.forEach(System.out::println);
-            }
-            case CMD_CLEAR_HISTORY -> {
-                persistentHistory.clear();
-                System.out.println("Persistent history cleared.");
-            }
-            case CMD_DEL -> {
-                if (arg == null) {
-                    if (!commandLog.isEmpty()) {
-                        commandLog.remove(commandLog.size() - 1);
-                        System.out.println("Last command removed from log.");
-                    }
-                } else if (arg.matches("-?\\d+")) {
-                    int index = Integer.parseInt(arg);
-                    if (index > 0 && index <= commandLog.size()) {
-                        commandLog.remove(index - 1);
-                        System.out.println("Command #" + index + " removed from log.");
-                    } else {
-                        System.err.println("! Invalid log index");
-                    }
-                } else {
-                    if (variables.containsKey(arg)) {
-                        variables.remove(arg);
-                        System.out.println("Variable '" + arg + "' deleted.");
-                    } else {
-                        System.err.println("! Variable '" + arg + "' not found");
-                    }
-                }
-            }
-            case CMD_VARS -> {
-                if (variables.isEmpty()) {
-                    System.out.println("(no user variables)");
-                } else {
-                    variables.forEach((k, v) -> System.out.println(k + " = " + formatValue(v)));
-                }
-            }
-            case CMD_RESET -> {
-                commandLog.clear();
-                variables.clear();
-                lastResult = null;
-                System.out.println("Calculator state reset.");
-            }
-            case CMD_TRACE -> {
-                if (arg == null) {
-                    System.err.println("! Usage: /tr <matrix_variable>");
-                    return;
-                }
-                Object obj = fetch(arg);
-                if (obj instanceof Matrix m) {
-                    double t = m.trace();
-                    System.out.println("=> " + formatDouble(t));
-                    commandLog.add(line + " = " + formatDouble(t));
-                    lastResult = t;
-                } else {
-                    System.err.println("! Argument for /tr must be a square matrix");
-                }
-            }
-            case CMD_REF -> {
-                if (arg == null) {
-                    System.err.println("! Usage: /ref <matrix_variable>");
-                    return;
-                }
-                Object obj = fetch(arg);
-                if (obj instanceof Matrix m) {
-                    Matrix ref = m.rowEchelonForm();
-                    System.out.println("=> " + ref);
-                    commandLog.add(line + " = " + ref);
-                    lastResult = null;
-                } else {
-                    System.err.println("! Argument for /ref must be a matrix");
-                }
-            }
-            case CMD_RREF -> {
-                if (arg == null) {
-                    System.err.println("! Usage: /rref <matrix_variable>");
-                    return;
-                }
-                Object obj = fetch(arg);
-                if (obj instanceof Matrix m) {
-                    Matrix rref = m.reducedRowEchelonForm();
-                    System.out.println("=> " + rref);
-                    commandLog.add(line + " = " + rref);
-                    lastResult = null;
-                } else {
-                    System.err.println("! Argument for /rref must be a matrix");
-                }
-            }
-            case CMD_SOLVE -> {
-                if (arg == null) {
-                    System.err.println("! Usage: /solve <matrix_A> <vector_b>");
-                    return;
-                }
-                String[] argsArr = arg.split("\\s+");
-                if (argsArr.length != 2) {
-                    System.err.println("! Usage: /solve <matrix_A> <vector_b>");
-                    return;
-                }
-                Object objA = fetch(argsArr[0]);
-                Object objB = fetch(argsArr[1]);
-                if (!(objA instanceof Matrix) || !(objB instanceof Vector)) {
-                    System.err.println("! Arguments for /solve must be a matrix and a vector");
-                    return;
-                }
-                Matrix A = (Matrix) objA;
-                Vector b = (Vector) objB;
-                if (A.getRows() != A.getCols() || A.getRows() != b.getDim()) {
-                    System.err.println("! Matrix must be square and vector dimension must match");
-                    return;
-                }
-
-                try {
-                    Matrix lu = A.luDecomposition();
-                    Vector y = lu.forwardSubstitution(b);
-                    Vector x = lu.backwardSubstitution(y);
-                    System.out.println("=> " + x);
-                    commandLog.add(line + " = " + x);
-                    lastResult = null;
-                } catch (ArithmeticException ex) {
-                    System.err.printf("! Error: %s%n", ex.getMessage());
-                }
-            }
-            case CMD_RANK -> {
-                if (arg == null) {
-                    System.err.println("! Usage: /rank <matrix_variable>");
-                    return;
-                }
-                Object obj = fetch(arg);
-                if (obj instanceof Matrix m) {
-                    int r = m.rank();
-                    System.out.println("=> " + r);
-                    commandLog.add(line + " = " + r);
-                    lastResult = (double) r;
-                } else {
-                    System.err.println("! Argument for /rank must be a matrix");
-                }
-            }
-            case CMD_DERIVATIVE -> {
-                if (arg == null) {
-                    System.err.println("! Usage: /derivative <expression> <point>");
-                    return;
-                }
-                String[] argsArr = arg.split("\\s+");
-                if (argsArr.length != 2) {
-                    System.err.println("! Usage: /derivative <expression> <point>");
-                    return;
-                }
-                String expr = argsArr[0];
-                String pointStr = argsArr[1];
-                double h = 1e-7;
-                try {
-                    double x0 = Double.parseDouble(pointStr);
-                    double f1 = evaluateAt(expr, x0 + h);
-                    double f2 = evaluateAt(expr, x0 - h);
-                    double derivative = (f1 - f2) / (2 * h);
-                    System.out.println("=> " + formatDouble(derivative));
-                    commandLog.add(line + " = " + formatDouble(derivative));
-                    lastResult = derivative;
-                } catch (NumberFormatException e) {
-                    System.err.println("! Point must be a valid number");
-                } catch (ArithmeticException | IllegalArgumentException ex) {
-                    System.err.printf("! Error: %s%n", ex.getMessage());
-                }
-            }
-            case CMD_INTEGRATE -> {
-                if (arg == null) {
-                    System.err.println("! Usage: /integrate <expression> <a> <b>");
-                    return;
-                }
-                String[] argsArr = arg.split("\\s+");
-                if (argsArr.length != 3) {
-                    System.err.println("! Usage: /integrate <expression> <a> <b>");
-                    return;
-                }
-                String expr = argsArr[0];
-                try {
-                    double a = Double.parseDouble(argsArr[1]);
-                    double b = Double.parseDouble(argsArr[2]);
-                    double integral = simpson(expr, a, b, 1000);
-                    System.out.println("=> " + formatDouble(integral));
-                    commandLog.add(line + " = " + formatDouble(integral));
-                    lastResult = integral;
-                } catch (NumberFormatException e) {
-                    System.err.println("! Bounds must be valid numbers");
-                } catch (ArithmeticException | IllegalArgumentException ex) {
-                    System.err.printf("! Error: %s%n", ex.getMessage());
-                }
-            }
-            default -> System.err.println("! Unknown command: " + cmd);
-        }
-    }
-
-    private double simpson(String expression, double a, double b, int n) {
-        if (n % 2 == 1) n++;
-        double h = (b - a) / n;
-        double sum = evaluateAt(expression, a) + evaluateAt(expression, b);
-        for (int i = 1; i < n; i++) {
-            double x = a + i * h;
-            double weight = (i % 2 == 0) ? 2.0 : 4.0;
-            sum += weight * evaluateAt(expression, x);
-        }
-        return sum * h / 3.0;
-    }
-
-    private double evaluateAt(String expression, double xValue) throws ArithmeticException, IllegalArgumentException {
-        String exprWithX = expression.replaceAll("\\bx\\b", "(" + formatDouble(xValue) + ")");
-        Object result = evaluate(exprWithX);
-        if (result instanceof Double d) return d;
-        if (result instanceof Fraction f) return f.toDouble();
-        throw new IllegalArgumentException("Expression did not evaluate to a numeric value");
-    }
-
-    private void handleAssignment(String line) {
-        String[] parts = line.split("=", 2);
-        String name = parts[0].trim();
-        String expr = parts[1].trim();
-
-        if (RESERVED_NAMES.contains(name)) {
-            System.err.println("! Cannot assign to reserved name: " + name);
-            return;
-        }
-        if (name.startsWith("/")) {
-            System.err.println("! Cannot assign to command: " + name);
-            return;
-        }
-        if (!name.matches("[a-zA-Z_][a-zA-Z0-9_]*")) {
-            System.err.println("! Invalid variable name: " + name);
-            return;
-        }
-
-        try {
-            Object value = evaluate(expr);
-            variables.put(name, value);
-            logResult(line, value);
-        } catch (ArithmeticException | IllegalArgumentException ex) {
-            System.err.printf("! Error: %s%n", ex.getMessage());
-        }
-    }
-
-    // --- Working minimal parser (arithmetic + variables) ---
-    private Object evaluate(String line) {
-        line = line.trim();
-        if (line.isEmpty()) return 0.0;
-
-        // variable lookup
-        if (variables.containsKey(line)) {
-            return variables.get(line);
-        }
-
-        // try plain double
-        try {
-            return Double.parseDouble(line);
-        } catch (NumberFormatException ignored) {}
-
-        // try fraction literal "a/b"
-        if (line.matches("-?\\d+/-?\\d+")) {
-            String[] p = line.split("/");
-            return new Fraction(Long.parseLong(p[0]), Long.parseLong(p[1]));
-        }
-
-        // simple binary operations: + - * / % ^
-        // find lowest-precedence operator outside brackets
-        int depth = 0;
-        for (int i = line.length() - 1; i >= 0; i--) {
-            char c = line.charAt(i);
-            if (c == ')') depth++;
-            else if (c == '(') depth--;
-            if (depth != 0) continue;
-
-            if (c == '+' || c == '-') {
-                String left = line.substring(0, i).trim();
-                String right = line.substring(i + 1).trim();
-                Object l = left.isEmpty() ? 0.0 : evaluate(left);
-                Object r = evaluate(right);
-                return applyOp(l, r, c);
-            }
-        }
-        for (int i = line.length() - 1; i >= 0; i--) {
-            char c = line.charAt(i);
-            if (c == ')') depth++;
-            else if (c == '(') depth--;
-            if (depth != 0) continue;
-
-            if (c == '*' || c == '/' || c == '%') {
-                String left = line.substring(0, i).trim();
-                String right = line.substring(i + 1).trim();
-                Object l = evaluate(left);
-                Object r = evaluate(right);
-                return applyOp(l, r, c);
-            }
-        }
-        for (int i = line.length() - 1; i >= 0; i--) {
-            char c = line.charAt(i);
-            if (c == ')') depth++;
-            else if (c == '(') depth--;
-            if (depth != 0) continue;
-
-            if (c == '^') {
-                String left = line.substring(0, i).trim();
-                String right = line.substring(i + 1).trim();
-                Object l = evaluate(left);
-                Object r = evaluate(right);
-                return applyOp(l, r, c);
-            }
-        }
-
-        // unary: -expr
-        if (line.startsWith("-")) {
-            Object inner = evaluate(line.substring(1).trim());
-            return applyUnaryMinus(inner);
-        }
-
-        // parentheses
-        if (line.startsWith("(") && line.endsWith(")")) {
-            return evaluate(line.substring(1, line.length() - 1).trim());
-        }
-
-        // function calls: sin(...), cos(...), exp(...), ln(...), abs(...), sqrt(...)
-        if (line.contains("(") && line.endsWith(")")) {
-            int open = line.indexOf('(');
-            String fname = line.substring(0, open).trim();
-            String inner = line.substring(open + 1, line.length() - 1).trim();
-            Object arg = evaluate(inner);
-            return applyFunction(fname, arg);
-        }
-
-        throw new IllegalArgumentException("Cannot parse: " + line);
-    }
-
-    private Object applyOp(Object l, Object r, char op) {
-        // if both are Fractions and op is + - * /, keep exact
-        if (l instanceof Fraction lf && r instanceof Fraction rf) {
-            return switch (op) {
-                case '+' -> lf.add(rf);
-                case '-' -> lf.sub(rf);
-                case '*' -> lf.mul(rf);
-                case '/' -> lf.div(rf);
-                default -> toDouble(lf) + applyOp(0.0, toDouble(rf), op); // fallback to double for % ^
-            };
-        }
-        double ld = toDouble(l);
-        double rd = toDouble(r);
-        double res = switch (op) {
-            case '+' -> ld + rd;
-            case '-' -> ld - rd;
-            case '*' -> ld * rd;
-            case '/' -> {
-                if (Math.abs(rd) < 1e-12) throw new ArithmeticException("Division by zero");
-                yield ld / rd;
-            }
-            case '%' -> ld % rd;
-            case '^' -> Math.pow(ld, rd);
-            default -> throw new IllegalArgumentException("Unknown operator: " + op);
-        };
-        if (Double.isInfinite(res)) throw new ArithmeticException("Overflow");
-        return res;
-    }
-
-    private Object applyUnaryMinus(Object v) {
-        if (v instanceof Fraction f) return new Fraction(-f.num, f.denom);
-        return -toDouble(v);
-    }
-
-    private Object applyFunction(String name, Object arg) {
-        double d = toDouble(arg);
-        double res = switch (name) {
-            case "sin" -> Math.sin(d);
-            case "cos" -> Math.cos(d);
-            case "tan" -> Math.tan(d);
-            case "exp" -> Math.exp(d);
-            case "ln" -> Math.log(d);
-            case "abs" -> Math.abs(d);
-            case "sqrt" -> Math.sqrt(d);
-            default -> throw new IllegalArgumentException("Unknown function: " + name);
-        };
-        if (Double.isInfinite(res)) throw new ArithmeticException("Overflow in " + name);
-        return res;
-    }
-
-    private double toDouble(Object v) {
-        if (v instanceof Double d) return d;
-        if (v instanceof Fraction f) return f.toDouble();
-        if (v instanceof Integer i) return i.doubleValue();
-        if (v instanceof Long l) return l.doubleValue();
-        throw new IllegalArgumentException("Cannot convert to double: " + v);
-    }
-
-    private Object fetch(String name) {
-        Object v = variables.get(name);
-        if (v == null) throw new IllegalArgumentException("Unknown variable: " + name);
-        return v;
-    }
-
-    private void logResult(String line, Object result) {
-        lastResult = result instanceof Double d ? d : (result instanceof Fraction f ? f.toDouble() : null);
-        variables.put("ans", lastResult);
-        String formatted = formatValue(result);
-        System.out.println("=> " + formatted);
-        commandLog.add(line + " = " + formatted);
-        persistentHistory.add(line + " = " + formatted);
-    }
-
-    private String formatValue(Object v) {
-        if (v instanceof Double d) return formatDouble(d);
-        if (v instanceof Fraction f) return f.toString();
-        if (v instanceof Matrix m) return m.toString();
-        if (v instanceof Vector vec) return vec.toString();
-        if (v instanceof Complex c) return c.toString();
-        return String.valueOf(v);
-    }
-
-    private static String formatDouble(double d) {
-        if (d == (long) d) return String.format("%d", (long) d);
-        return String.format("%.6f", d);
-    }
+Используйте код с осторожностью.
+res[i][j] = this.data[i][j] - o.data[i][j];
+}
+}
+return new Matrix(res);
+}
+Matrix mul(Matrix o) {
+if (this.cols != o.rows) {
+throw new IllegalArgumentException("Invalid dimensions for matrix multiplication");
+}
+double[][] res = new double[this.rows][o.cols];
+for (int i = 0; i < this.rows; i++) {
+for (int j = 0; j < o.cols; j++) {
+for (int k = 0; k < this.cols; k++) {
+res[i][j] += this.data[i][k] * o.data[k][j];
+}
+}
+}
+return new Matrix(res);
+}
+Matrix transpose() {
+double[][] res = new double[cols][rows];
+for (int i = 0; i < rows; i++) {
+for (int j = 0; j < cols; j++) {
+res[j][i] = this.data[i][j];
+}
+}
+return new Matrix(res);
+}
+double determinant() {
+if (rows != cols) {
+throw new IllegalArgumentException("Determinant is defined only for square matrices");
+}
+return det(this.data);
+}
+private double det(double[][] m) {
+int n = m.length;
+if (n == 1) return m[0][0];
+if (n == 2) return m[0][0] * m[1][1] - m[0][1] * m[1][0];
+double result = 0;
+for (int col = 0; col < n; col++) {
+double[][] sub = new double[n - 1][n - 1];
+for (int i = 1; i < n; i++) {
+int subCol = 0;
+for (int j = 0; j < n; j++) {
+if (j == col) continue;
+sub[i - 1][subCol++] = m[i][j];
+}
+}
+result += Math.pow(-1, col) * m[0][col] * det(sub);
+}
+return result;
+}
+@Override
+public String toString() {
+StringBuilder sb = new StringBuilder();
+for (int i = 0; i < rows; i++) {
+sb.append("[ ");
+for (int j = 0; j < cols; j++) {
+sb.append(formatDouble(data[i][j])).append(" ");
+}
+sb.append("]");
+if (i < rows - 1) sb.append("\n");
+}
+return sb.toString();
+}
+}
+// --- Main Demo & Interactive CLI ---
+public static void main(String[] args) {
+List history = new ArrayList<>();
+Fraction f1 = new Fraction(3, 4);
+Fraction f2 = new Fraction(5, 6);
+String fracRes = f1 + " + " + f2 + " = " + f1.add(f2);
+history.add(fracRes);
+Complex c1 = new Complex(3, 4);
+Complex c2 = new Complex(1, -2);
+String compRes = "(" + c1 + ") * (" + c2 + ") = " + c1.mul(c2);
+history.add(compRes);
+Vector v1 = new Vector(new double[]{1, 2, 3});
+Vector v2 = new Vector(new double[]{4, 5, 6});
+String vecRes = v1 + " x " + v2 + " = " + v1.cross(v2);
+history.add(vecRes);
+Matrix m1 = new Matrix(new double[][]{{1, 2}, {3, 4}});
+Matrix m2 = new Matrix(new double[][]{{5, 6}, {7, 8}});
+String matRes = "Det(M1) = " + formatDouble(m1.determinant()) + "\nM1 * M2:\n" + m1.mul(m2);
+history.add(matRes);
+System.out.println("=== Calculation History ===");
+for (String record : history) {
+System.out.println(record);
+System.out.println("-------------------------");
+}
+}
 }
