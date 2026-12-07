@@ -222,15 +222,14 @@ public class Calculator {
         public String toString() {
             StringBuilder sb = new StringBuilder("(");
             for (int i = 0; i < dim; i++) {
+                if (i > 0) sb.append(", ");
                 sb.append(formatDouble(v[i]));
-                if (i < dim - 1) sb.append(", ");
             }
-            sb.append(")");
-            return sb.toString();
+            return sb.append(")").toString();
         }
     }
 
-    // --- Matrix ---
+    // --- Matrix (New Feature) ---
     private static class Matrix {
         private final double[][] m;
         private final int rows;
@@ -253,35 +252,12 @@ public class Calculator {
 
         Matrix add(Matrix o) {
             if (this.rows != o.rows || this.cols != o.cols) {
-                throw new IllegalArgumentException("Matrix dimensions must match for addition");
+                throw new IllegalArgumentException("Matrix dimensions must match");
             }
             double[][] res = new double[rows][cols];
             for (int i = 0; i < rows; i++) {
                 for (int j = 0; j < cols; j++) {
                     res[i][j] = this.m[i][j] + o.m[i][j];
-                }
-            }
-            return new Matrix(res);
-        }
-
-        Matrix sub(Matrix o) {
-            if (this.rows != o.rows || this.cols != o.cols) {
-                throw new IllegalArgumentException("Matrix dimensions must match for subtraction");
-            }
-            double[][] res = new double[rows][cols];
-            for (int i = 0; i < rows; i++) {
-                for (int j = 0; j < cols; j++) {
-                    res[i][j] = this.m[i][j] - o.m[i][j];
-                }
-            }
-            return new Matrix(res);
-        }
-
-        Matrix mul(double scalar) {
-            double[][] res = new double[rows][cols];
-            for (int i = 0; i < rows; i++) {
-                for (int j = 0; j < cols; j++) {
-                    res[i][j] = this.m[i][j] * scalar;
                 }
             }
             return new Matrix(res);
@@ -293,176 +269,81 @@ public class Calculator {
             }
             double[][] res = new double[this.rows][o.cols];
             for (int i = 0; i < this.rows; i++) {
-                for (int j = 0; j < o.cols; j++) {
-                    for (int k = 0; k < this.cols; k++) {
-                        res[i][j] += this.m[i][k] * o.m[k][j];
-                    }
-                }
+            
+            for (int j = 0; j < o.cols; j++) {
+            for (int k = 0; k < this.cols; k++) {
+            res[i][j] += this.m[i][k] * o.m[k][j];
+            }
+            }
             }
             return new Matrix(res);
-        }
-
-        Matrix transpose() {
+            }
+            Matrix transpose() {
             double[][] res = new double[cols][rows];
             for (int i = 0; i < rows; i++) {
-                for (int j = 0; j < cols; j++) {
-                    res[j][i] = this.m[i][j];
-                }
+            for (int j = 0; j < cols; j++) {
+            res[j][i] = this.m[i][j];
+            }
             }
             return new Matrix(res);
-        }
-
-        double determinant() {
-            if (rows != cols) {
-                throw new IllegalArgumentException("Determinant is defined only for square matrices");
             }
-            double[][] temp = new double[rows][cols];
-            for (int i = 0; i < rows; i++) temp[i] = this.m[i].clone();
-            double det = 1.0;
-            for (int i = 0; i < rows; i++) {
-                int pivot = i;
-                for (int j = i + 1; j < rows; j++) {
-                    if (Math.abs(temp[j][i]) > Math.abs(temp[pivot][i])) {
-                        pivot = j;
-                    }
-                }
-                if (Math.abs(temp[pivot][i]) < 1e-12) return 0.0;
-                if (pivot != i) {
-                    double[] swap = temp[i];
-                    temp[i] = temp[pivot];
-                    temp[pivot] = swap;
-                    det = -det;
-                }
-                det *= temp[i][i];
-                for (int j = i + 1; j < rows; j++) {
-                    double factor = temp[j][i] / temp[i][i];
-                    for (int k = i + 1; k < cols; k++) {
-                        temp[j][k] -= factor * temp[i][k];
-                    }
-                }
+            double determinant() {
+            if (rows != cols) {
+            throw new IllegalArgumentException("Determinant is defined only for square matrices");
+            }
+            return detRecursive(this.m);
+            }
+            private double detRecursive(double[][] mat) {
+            int n = mat.length;
+            if (n == 1) return mat[0][0];
+            if (n == 2) return mat[0][0] * mat[1][1] - mat[0][1] * mat[1][0];
+            double det = 0;
+            for (int col = 0; col < n; col++) {
+            double[][] sub = new double[n - 1][n - 1];
+            for (int i = 1; i < n; i++) {
+            int subCol = 0;
+            for (int j = 0; j < n; j++) {
+            if (j == col) continue;
+            sub[i - 1][subCol++] = mat[i][j];
+            }
+            }
+            det += Math.pow(-1, col) * mat[0][col] * detRecursive(sub);
             }
             return det;
-        }
-
-        // --- New: inverse via Gauss-Jordan on the augmented matrix ---
-        Matrix inverse() {
-            if (rows != cols) {
-                throw new IllegalArgumentException("Inverse is defined only for square matrices");
             }
-            double[][] a = new double[rows][cols];
-            for (int i = 0; i < rows; i++) a[i] = this.m[i].clone();
-            double[][] inv = new double[rows][rows];
-            for (int i = 0; i < rows; i++) inv[i][i] = 1.0;
-
-            for (int col = 0; col < rows; col++) {
-                int pivot = col;
-                for (int r = col + 1; r < rows; r++) {
-                    if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) pivot = r;
-                }
-                if (Math.abs(a[pivot][col]) < 1e-12) {
-                    throw new ArithmeticException("Matrix is singular and cannot be inverted");
-                }
-                if (pivot != col) {
-                    double[] tmp = a[col]; a[col] = a[pivot]; a[pivot] = tmp;
-                    double[] tmpI = inv[col]; inv[col] = inv[pivot]; inv[pivot] = tmpI;
-                }
-                double div = a[col][col];
-                for (int j = 0; j < cols; j++) a[col][j] /= div;
-                for (int j = 0; j < rows; j++) inv[col][j] /= div;
-
-                for (int r = 0; r < rows; r++) {
-                    if (r == col) continue;
-                    double factor = a[r][col];
-                    for (int j = 0; j < cols; j++) a[r][j] -= factor * a[col][j];
-                    for (int j = 0; j < rows; j++) inv[r][j] -= factor * inv[col][j];
-                }
-            }
-            return new Matrix(inv);
-        }
-
-        // --- New: integer power (non-negative exponent) ---
-        Matrix pow(int exponent) {
-            if (rows != cols) {
-                throw new IllegalArgumentException("Power is defined only for square matrices");
-            }
-            if (exponent < 0) {
-                throw new IllegalArgumentException("Negative exponent: use inverse() for ^-1");
-            }
-            Matrix result = identity(rows);
-            Matrix base = this;
-            int e = exponent;
-            while (e > 0) {
-                if ((e & 1) == 1) result = result.mul(base);
-                base = base.mul(base);
-                e >>= 1;
-            }
-            return result;
-        }
-
-        private static Matrix identity(int n) {
-            double[][] d = new double[n][n];
-            for (int i = 0; i < n; i++) d[i][i] = 1.0;
-            return new Matrix(d);
-        }
-
-        // --- New: approximate equality (tolerance) ---
-        boolean approxEquals(Matrix o, double eps) {
-            if (this.rows != o.rows || this.cols != o.cols) return false;
-            for (int i = 0; i < rows; i++) {
-                for (int j = 0; j < cols; j++) {
-                    if (Math.abs(this.m[i][j] - o.m[i][j]) > eps) return false;
-                }
-            }
-            return true;
-        }
-
-        @Override
-        public String toString() {
+            @Override
+            public String toString() {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < rows; i++) {
-                sb.append("[");
-                for (int j = 0; j < cols; j++) {
-                    sb.append(formatDouble(m[i][j]));
-                    if (j < cols - 1) sb.append(", ");
-                }
-                sb.append("]");
-                if (i < rows - 1) sb.append("\n");
+            sb.append("[");
+            for (int j = 0; j < cols; j++) {
+            if (j > 0) sb.append(", ");
+            sb.append(formatDouble(m[i][j]));
+            }
+            sb.append("]");
+            if (i < rows - 1) sb.append("\n");
             }
             return sb.toString();
-        }
-    }
-
-    // --- Main ---
-    public static void main(String[] args) {
-        System.out.println("=== Fractions ===");
-        Fraction f1 = new Fraction(3, 4);
-        Fraction f2 = new Fraction(5, 6);
-        System.out.println(f1 + " + " + f2 + " = " + f1.add(f2));
-
-        System.out.println("\n=== Complex Numbers ===");
-        Complex c1 = new Complex(3, 4);
-        Complex c2 = new Complex(1, -2);
-        System.out.println("(" + c1 + ") * (" + c2 + ") = " + c1.mul(c2));
-
-        System.out.println("\n=== Vectors ===");
-        Vector v1 = new Vector(new double[]{1, 2, 3});
-        Vector v2 = new Vector(new double[]{4, 5, 6});
-        System.out.println("Cross product: " + v1.cross(v2));
-        System.out.println("Angle (deg): " + formatDouble(v1.angleDegrees(v2)));
-
-        System.out.println("\n=== Matrices ===");
-        Matrix m1 = new Matrix(new double[][]{{1, 2}, {3, 4}});
-        Matrix m2 = new Matrix(new double[][]{{2, 0}, {1, 2}});
-        System.out.println("m1 * m2:\n" + m1.mul(m2));
-        System.out.println("det(m1) = " + formatDouble(m1.determinant()));
-
-        System.out.println("\n=== New: inverse, power, equality ===");
-        Matrix inv = m1.inverse();
-        System.out.println("m1^-1:\n" + inv);
-        System.out.println("m1 * m1^-1 ≈ I: " + m1.mul(inv).approxEquals(Matrix.identity(2), 1e-9));
-
-        Matrix sq = m1.pow(2);
-        System.out.println("m1^2:\n" + sq);
-        System.out.println("m1^2 == m1*m1: " + sq.approxEquals(m1.mul(m1), 1e-12));
-    }
-}
+            }
+            }
+            // --- Main ---
+            public static void main(String[] args) {
+            // Fractions
+            Fraction f1 = Fraction.of(3, 4);
+            Fraction f2 = Fraction.of(5, 6);
+            System.out.println("Fraction sum: " + f1.add(f2));
+            // Complex
+            Complex c1 = new Complex(3, 4);
+            Complex c2 = new Complex(1, -2);
+            System.out.println("Complex mul: " + c1.mul(c2));
+            // Vectors
+            Vector v1 = new Vector(new double[]{1, 2, 3});
+            Vector v2 = new Vector(new double[]{4, 5, 6});
+            System.out.println("Vector cross: " + v1.cross(v2));
+            // Matrices
+            Matrix m1 = new Matrix(new double[][]{{1, 2}, {3, 4}});
+            Matrix m2 = new Matrix(new double[][]{{2, 0}, {1, 2}});
+            System.out.println("Matrix mul:\n" + m1.mul(m2));
+            System.out.println("Matrix det: " + formatDouble(m1.determinant()));
+            }
+            }
