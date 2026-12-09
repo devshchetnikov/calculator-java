@@ -222,8 +222,8 @@ public class Calculator {
         public String toString() {
             StringBuilder sb = new StringBuilder("(");
             for (int i = 0; i < dim; i++) {
-                if (i > 0) sb.append(", ");
                 sb.append(formatDouble(v[i]));
+                if (i < dim - 1) sb.append(", ");
             }
             return sb.append(")").toString();
         }
@@ -244,7 +244,7 @@ public class Calculator {
             this.m = new double[rows][cols];
             for (int i = 0; i < rows; i++) {
                 if (data[i].length != cols) {
-                    throw new IllegalArgumentException("All matrix rows must have the same length");
+                    throw new IllegalArgumentException("All rows must have the same length");
                 }
                 this.m[i] = data[i].clone();
             }
@@ -263,129 +263,69 @@ public class Calculator {
             return new Matrix(res);
         }
 
-        Matrix mul(Matrix o) {
-            if (this.cols != o.rows) {
-                throw new IllegalArgumentException("Invalid dimensions for matrix multiplication");
+        Matrix sub(Matrix o) {
+            if (this.rows != o.rows || this.cols != o.cols) {
+                throw new IllegalArgumentException("Matrix dimensions must match");
             }
-            double[][] res = new double[this.rows][o.cols];
-            for (int i = 0; i < this.rows; i++) {
-                for (int j = 0; j < o.cols; j++) {
-                    for (int k = 0; k < this.cols; k++) {
-                        res[i][j] += this.m[i][k] * o.m[k][j];
-                    }
-                }
-            }
-            return new Matrix(res);
-        }
-
-        Matrix scalarMul(double s) {
             double[][] res = new double[rows][cols];
             for (int i = 0; i < rows; i++) {
                 for (int j = 0; j < cols; j++) {
-                    res[i][j] = this.m[i][j] * s;
-                }
-            }
-            return new Matrix(res);
-        }
-
-        Matrix transpose() {
-            double[][] res = new double[cols][rows];
-            for (int i = 0; i < rows; i++) {
-                for (int j = 0; j < cols; j++) {
-                    res[j][i] = this.m[i][j];
-                }
-            }
-            return new Matrix(res);
-        }
-
-        double determinant() {
-            if (rows != cols) {
-                throw new IllegalArgumentException("Determinant is defined only for square matrices");
-            }
-            return detRecursive(this.m);
-        }
-
-        Matrix inverse() {
-            double det = determinant();
-            if (Math.abs(det) < 1e-12) {
-                throw new ArithmeticException("Matrix is singular and cannot be inverted");
-            }
-            double[][] cof = new double[rows][cols];
-            for (int i = 0; i < rows; i++) {
-                for (int j = 0; j < cols; j++) {
-                    double[][] sub = new double[rows - 1][cols - 1];
-                    int si = 0;
-                    for (int r = 0; r < rows; r++) {
-                        if (r == i) continue;
-                        int sj = 0;
-                        for (int c = 0; c < cols; c++) {
-                            if (c == j) continue;
-                            sub[si][sj++] = this.m[r][c];
-                        }
-                        si++;
-                    }
-                    cof[i][j] = Math.pow(-1, i + j) * detRecursive(sub);
-                }
-            }
-            Matrix adj = new Matrix(cof).transpose();
-            return adj.scalarMul(1.0 / det);
-        }
-
-        private double detRecursive(double[][] mat) {
-            int n = mat.length;
-            if (n == 1) return mat[0][0];
-            if (n == 2) return mat[0][0] * mat[1][1] - mat[0][1] * mat[1][0];
-            double det = 0;
-            for (int col = 0; col < n; col++) {
-                double[][] sub = new double[n - 1][n - 1];
-                for (int i = 1; i < n; i++) {
-                    int subCol = 0;
-                    for (int j = 0; j < n; j++) {
-                        if (j == col) continue;
-                        sub[i - 1][subCol++] = mat[i][j];
-                    }
-                }
-                det += Math.pow(-1, col) * mat[0][col] * detRecursive(sub);
-            }
-            return det;
-        }
-
-        @Override
-        public String toString() {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < rows; i++) {
-                sb.append("[");
-                for (int j = 0; j < cols; j++) {
-                    if (j > 0) sb.append(", ");
-                    sb.append(formatDouble(m[i][j]));
-                }
-                sb.append("]");
-                if (i < rows - 1) sb.append("\n");
-            }
-            return sb.toString();
-        }
-    }
-
-    // --- Main ---
-    public static void main(String[] args) {
-        // Fractions
-        Fraction f1 = Fraction.of(3, 4);
-        Fraction f2 = Fraction.of(5, 6);
-        System.out.println("Fraction sum: " + f1.add(f2));
-        // Complex
-        Complex c1 = new Complex(3, 4);
-        Complex c2 = new Complex(1, -2);
-        System.out.println("Complex mul: " + c1.mul(c2));
-        // Vectors
-        Vector v1 = new Vector(new double[]{1, 2, 3});
-        Vector v2 = new Vector(new double[]{4, 5, 6});
-        System.out.println("Vector cross: " + v1.cross(v2));
-        // Matrices
-        Matrix m1 = new Matrix(new double[][]{{1, 2}, {3, 4}});
-        Matrix m2 = new Matrix(new double[][]{{2, 0}, {1, 2}});
-        System.out.println("Matrix mul:\n" + m1.mul(m2));
-        System.out.println("Matrix det: " + formatDouble(m1.determinant()));
-        System.out.println("Matrix inverse:\n" + m1.inverse());
-        System.out.println("Scalar mul:\n" + m1.scalarMul(2.5));
-    }
+res[i][j] = this.m[i][j] - o.m[i][j];
+}
+}
+return new Matrix(res);
+}
+Matrix mul(double scalar) {
+double[][] res = new double[rows][cols];
+for (int i = 0; i < rows; i++) {
+for (int j = 0; j < cols; j++) {
+res[i][j] = this.m[i][j] * scalar;
+}
+}
+return new Matrix(res);
+}
+Matrix mul(Matrix o) {
+if (this.cols != o.rows) {
+throw new IllegalArgumentException("Incompatible matrix dimensions for multiplication");
+}
+double[][] res = new double[this.rows][o.cols];
+for (int i = 0; i < this.rows; i++) {
+for (int j = 0; j < o.cols; j++) {
+for (int k = 0; k < this.cols; k++) {
+res[i][j] += this.m[i][k] * o.m[k][j];
+}
+}
+}
+return new Matrix(res);
+}
+Matrix transpose() {
+double[][] res = new double[cols][rows];
+for (int i = 0; i < rows; i++) {
+for (int j = 0; j < cols; j++) {
+res[j][i] = this.m[i][j];
+}
+}
+return new Matrix(res);
+}
+@Override
+public String toString() {
+StringBuilder sb = new StringBuilder();
+for (int i = 0; i < rows; i++) {
+sb.append("[");
+for (int j = 0; j < cols; j++) {
+sb.append(formatDouble(m[i][j]));
+if (j < cols - 1) sb.append(", ");
+}
+sb.append("]");
+if (i < rows - 1) sb.append("\n");
+}
+return sb.toString();
+}
+}
+public static void main(String[] args) {
+Matrix a = new Matrix(new double[][]{{1, 2}, {3, 4}});
+Matrix b = new Matrix(new double[][]{{5, 6}, {7, 8}});
+System.out.println("Matrix A * B:\n" + a.mul(b));
+System.out.println("Transposed A:\n" + a.transpose());
+}
 }
