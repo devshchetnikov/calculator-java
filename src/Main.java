@@ -45,6 +45,30 @@ public class Calculator {
             return of(Math.multiplyExact(num, o.denom), Math.multiplyExact(denom, o.num));
         }
 
+        // Новое: обратная дробь
+        Fraction reciprocal() {
+            if (num == 0) throw new ArithmeticException("Zero has no reciprocal");
+            return of(denom, num);
+        }
+
+        // Новое: модуль дроби
+        Fraction abs() {
+            return of(Math.abs(num), denom);
+        }
+
+        // Новое: возведение в целую степень
+        Fraction pow(int exponent) {
+            if (exponent == 0) return of(1, 1);
+            if (exponent < 0) return reciprocal().pow(-exponent);
+            long resNum = 1;
+            long resDenom = 1;
+            for (int i = 0; i < exponent; i++) {
+                resNum = Math.multiplyExact(resNum, num);
+                resDenom = Math.multiplyExact(resDenom, denom);
+            }
+            return of(resNum, resDenom);
+        }
+
         @Override public int intValue() { return (int) toDouble(); }
         @Override public long longValue() { return (long) toDouble(); }
         @Override public float floatValue() { return (float) toDouble(); }
@@ -99,6 +123,11 @@ public class Calculator {
             double theta = Math.atan2(im, re);
             double newR = Math.pow(r, exponent);
             return new Complex(newR * Math.cos(exponent * theta), newR * Math.sin(exponent * theta));
+        }
+
+        // Новое: квадратный корень (главное значение)
+        Complex sqrt() {
+            return pow(0.5);
         }
 
         @Override
@@ -182,6 +211,11 @@ public class Calculator {
             return Math.sqrt(sum);
         }
 
+        // Новое: евклидово расстояние между векторами
+        double distance(Vector o) {
+            return this.sub(o).norm();
+        }
+
         Vector normalize() {
             double n = norm();
             if (n < 1e-12) throw new ArithmeticException("Cannot normalize a zero vector");
@@ -230,7 +264,7 @@ public class Calculator {
         }
     }
 
-    // --- Matrix (Новое) ---
+    // --- Matrix (Новый класс) ---
     private static class Matrix {
         private final double[][] m;
         private final int rows;
@@ -242,30 +276,3 @@ public class Calculator {
             }
             this.rows = data.length;
             this.cols = data[0].length;
-            this.m = new double[rows][cols];
-            for (int i = 0; i < rows; i++) {
-                if (data[i].length != cols) {
-                    throw new IllegalArgumentException("All matrix rows must have the same length");
-                }
-                this.m[i] = data[i].clone();
-            }
-        }
-
-        Matrix add(Matrix o) {
-            if (this.rows != o.rows || this.cols != o.cols) {
-                throw new IllegalArgumentException("Matrix dimensions must match for addition");
-            }
-            double[][] res = new double[rows][cols];
-            for (int i = 0; i < rows; i++) {
-                for (int j = 0; j < cols; j++) {
-                    res[i][j] = this.m[i][j] + o.m[i][j];
-                }
-            }
-            return new Matrix(res);
-        }
-
-        Matrix mul(Matrix o) {
-            if (this.cols != o.rows) {
-                throw new IllegalArgumentException("Invalid matrix dimensions for multiplication");
-            }
-            double[][] res = new double[this.rows][o.cols];
