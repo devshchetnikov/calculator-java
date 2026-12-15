@@ -10,7 +10,7 @@ public class Calculator {
     }
 
     // --- Fraction ---
-    private static class Fraction extends Number {
+    private static class Fraction extends Number implements Comparable<Fraction> {
         private final long num;
         private final long denom;
 
@@ -45,18 +45,15 @@ public class Calculator {
             return of(Math.multiplyExact(num, o.denom), Math.multiplyExact(denom, o.num));
         }
 
-        // Новое: обратная дробь
         Fraction reciprocal() {
             if (num == 0) throw new ArithmeticException("Zero has no reciprocal");
             return of(denom, num);
         }
 
-        // Новое: модуль дроби
         Fraction abs() {
             return of(Math.abs(num), denom);
         }
 
-        // Новое: возведение в целую степень
         Fraction pow(int exponent) {
             if (exponent == 0) return of(1, 1);
             if (exponent < 0) return reciprocal().pow(-exponent);
@@ -67,6 +64,27 @@ public class Calculator {
                 resDenom = Math.multiplyExact(resDenom, denom);
             }
             return of(resNum, resDenom);
+        }
+
+        // Новое: точное сравнение дробей без потери точности double
+        @Override
+        public int compareTo(Fraction o) {
+            long lhs = Math.multiplyExact(this.num, o.denom);
+            long rhs = Math.multiplyExact(o.num, this.denom);
+            return Long.compare(lhs, rhs);
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Fraction)) return false;
+            Fraction o = (Fraction) obj;
+            return this.num == o.num && this.denom == o.denom;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(num, denom);
         }
 
         @Override public int intValue() { return (int) toDouble(); }
@@ -125,9 +143,14 @@ public class Calculator {
             return new Complex(newR * Math.cos(exponent * theta), newR * Math.sin(exponent * theta));
         }
 
-        // Новое: квадратный корень (главное значение)
         Complex sqrt() {
             return pow(0.5);
+        }
+
+        // Новое: комплексная экспонента e^(a + bi) = e^a * (cos(b) + i*sin(b))
+        Complex exp() {
+            double expRe = Math.exp(re);
+            return new Complex(expRe * Math.cos(im), expRe * Math.sin(im));
         }
 
         @Override
@@ -211,7 +234,6 @@ public class Calculator {
             return Math.sqrt(sum);
         }
 
-        // Новое: евклидово расстояние между векторами
         double distance(Vector o) {
             return this.sub(o).norm();
         }
@@ -222,34 +244,24 @@ public class Calculator {
             return mul(1.0 / n);
         }
 
+        // Восстановленный метод угла в радианах
         double angle(Vector o) {
             if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
-            double n1 = this.norm();
-            double n2 = o.norm();
-            if (n1 < 1e-12 || n2 < 1e-12) {
-                throw new ArithmeticException("Cannot compute angle with a zero vector");
-            }
-            double cos = this.dot(o) / (n1 * n2);
-            cos = Math.max(-1.0, Math.min(1.0, cos));
-            return Math.acos(cos);
+            double norms = this.norm() * o.norm();
+            if (norms < 1e-12) throw new ArithmeticException("Angle is undefined for zero vector");
+            double cosTheta = Math.max(-1.0, Math.min(1.0, this.dot(o) / norms));
+            return Math.acos(cosTheta);
         }
 
         double angleDegrees(Vector o) {
             return Math.toDegrees(angle(o));
         }
 
-        boolean isOrthogonal(Vector o) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
-            return Math.abs(this.dot(o)) < 1e-12;
-        }
-
+        // Новое: ортогональная проекция текущего вектора на вектор o
         Vector projectOnto(Vector o) {
             double denom = o.dot(o);
-            if (Math.abs(denom) < 1e-12) {
-                throw new ArithmeticException("Cannot project onto a zero vector");
-            }
-            double scale = this.dot(o) / denom;
-            return o.mul(scale);
+            if (denom < 1e-12) throw new ArithmeticException("Cannot project onto a zero vector");
+            return o.mul(this.dot(o) / denom);
         }
 
         @Override
@@ -259,20 +271,7 @@ public class Calculator {
                 sb.append(formatDouble(v[i]));
                 if (i < dim - 1) sb.append(", ");
             }
-            sb.append(")");
-            return sb.toString();
+            return sb.append(")").toString();
         }
     }
 
-    // --- Matrix (Новый класс) ---
-    private static class Matrix {
-        private final double[][] m;
-        private final int rows;
-        private final int cols;
-
-        Matrix(double[][] data) {
-            if (data == null || data.length == 0 || data[0].length == 0) {
-                throw new IllegalArgumentException("Matrix dimensions cannot be zero");
-            }
-            this.rows = data.length;
-            this.cols = data[0].length;
