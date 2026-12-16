@@ -66,7 +66,6 @@ public class Calculator {
             return of(resNum, resDenom);
         }
 
-        // Новое: точное сравнение дробей без потери точности double
         @Override
         public int compareTo(Fraction o) {
             long lhs = Math.multiplyExact(this.num, o.denom);
@@ -147,10 +146,16 @@ public class Calculator {
             return pow(0.5);
         }
 
-        // Новое: комплексная экспонента e^(a + bi) = e^a * (cos(b) + i*sin(b))
         Complex exp() {
             double expRe = Math.exp(re);
             return new Complex(expRe * Math.cos(im), expRe * Math.sin(im));
+        }
+
+        // Новое: главное значение натурального логарифма ln(z) = ln(|z|) + i*arg(z)
+        Complex ln() {
+            double mod = modulus();
+            if (mod < 1e-12) throw new ArithmeticException("Logarithm is undefined for zero");
+            return new Complex(Math.log(mod), argument());
         }
 
         @Override
@@ -244,7 +249,6 @@ public class Calculator {
             return mul(1.0 / n);
         }
 
-        // Восстановленный метод угла в радианах
         double angle(Vector o) {
             if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
             double norms = this.norm() * o.norm();
@@ -257,21 +261,16 @@ public class Calculator {
             return Math.toDegrees(angle(o));
         }
 
-        // Новое: ортогональная проекция текущего вектора на вектор o
         Vector projectOnto(Vector o) {
             double denom = o.dot(o);
             if (denom < 1e-12) throw new ArithmeticException("Cannot project onto a zero vector");
             return o.mul(this.dot(o) / denom);
         }
 
-        @Override
-        public String toString() {
-            StringBuilder sb = new StringBuilder("(");
-            for (int i = 0; i < dim; i++) {
-                sb.append(formatDouble(v[i]));
-                if (i < dim - 1) sb.append(", ");
-            }
-            return sb.append(")").toString();
+        // Новое: проверка перпендикулярности (ортогональности) двух векторов
+        boolean isOrthogonal(Vector o) {
+            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            return Math.abs(this.dot(o)) < 1e-9;
         }
-    }
 
+        @Override
