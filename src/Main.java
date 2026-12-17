@@ -54,6 +54,16 @@ public class Calculator {
             return of(Math.abs(num), denom);
         }
 
+        // Новое: смена знака дроби
+        Fraction negate() {
+            return of(Math.negateExact(num), denom);
+        }
+
+        // Новое: знак дроби (-1, 0, 1)
+        int signum() {
+            return Long.compare(num, 0);
+        }
+
         Fraction pow(int exponent) {
             if (exponent == 0) return of(1, 1);
             if (exponent < 0) return reciprocal().pow(-exponent);
@@ -151,11 +161,20 @@ public class Calculator {
             return new Complex(expRe * Math.cos(im), expRe * Math.sin(im));
         }
 
-        // Новое: главное значение натурального логарифма ln(z) = ln(|z|) + i*arg(z)
         Complex ln() {
             double mod = modulus();
             if (mod < 1e-12) throw new ArithmeticException("Logarithm is undefined for zero");
             return new Complex(Math.log(mod), argument());
+        }
+
+        // Новое: комплексный синус sin(a + bi) = sin(a)cosh(b) + i*cos(a)sinh(b)
+        Complex sin() {
+            return new Complex(Math.sin(re) * Math.cosh(im), Math.cos(re) * Math.sinh(im));
+        }
+
+        // Новое: комплексный косинус cos(a + bi) = cos(a)cosh(b) - i*sin(a)sinh(b)
+        Complex cos() {
+            return new Complex(Math.cos(re) * Math.cosh(im), -Math.sin(re) * Math.sinh(im));
         }
 
         @Override
@@ -258,19 +277,3 @@ public class Calculator {
         }
 
         double angleDegrees(Vector o) {
-            return Math.toDegrees(angle(o));
-        }
-
-        Vector projectOnto(Vector o) {
-            double denom = o.dot(o);
-            if (denom < 1e-12) throw new ArithmeticException("Cannot project onto a zero vector");
-            return o.mul(this.dot(o) / denom);
-        }
-
-        // Новое: проверка перпендикулярности (ортогональности) двух векторов
-        boolean isOrthogonal(Vector o) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
-            return Math.abs(this.dot(o)) < 1e-9;
-        }
-
-        @Override
