@@ -14,15 +14,21 @@ public class Main {
             this.v = values.clone();
         }
 
+        private void checkDimensions(Vector o) {
+            if (o == null || this.dim != o.dim) {
+                throw new IllegalArgumentException("Vector dimensions must match");
+            }
+        }
+
         Vector add(Vector o) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            checkDimensions(o);
             double[] res = new double[this.dim];
             for (int i = 0; i < this.dim; i++) res[i] = this.v[i] + o.v[i];
             return new Vector(res);
         }
 
         Vector sub(Vector o) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            checkDimensions(o);
             double[] res = new double[this.dim];
             for (int i = 0; i < this.dim; i++) res[i] = this.v[i] - o.v[i];
             return new Vector(res);
@@ -35,14 +41,32 @@ public class Main {
         }
 
         double dot(Vector o) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            checkDimensions(o);
             double sum = 0;
             for (int i = 0; i < this.dim; i++) sum += this.v[i] * o.v[i];
             return sum;
         }
 
+        // Cross product for 3D vectors
+        Vector cross(Vector o) {
+            checkDimensions(o);
+            if (this.dim != 3) {
+                throw new UnsupportedOperationException("Cross product is only defined for 3D vectors");
+            }
+            return new Vector(
+                this.v[1] * o.v[2] - this.v[2] * o.v[1],
+                this.v[2] * o.v[0] - this.v[0] * o.v[2],
+                this.v[0] * o.v[1] - this.v[1] * o.v[0]
+            );
+        }
+
         double norm() {
             return Math.sqrt(this.dot(this));
+        }
+
+        // Euclidean distance between two vectors
+        double distanceTo(Vector o) {
+            return this.sub(o).norm();
         }
 
         Vector normalize() {
@@ -52,7 +76,7 @@ public class Main {
         }
 
         double angle(Vector o) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            checkDimensions(o);
             double denom = this.norm() * o.norm();
             if (denom < 1e-12) throw new ArithmeticException("Cannot compute angle with a zero vector");
             double cos = Math.max(-1.0, Math.min(1.0, this.dot(o) / denom));
@@ -65,7 +89,7 @@ public class Main {
 
         // Orthogonal projection of the current vector onto vector o
         Vector projectOnto(Vector o) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            checkDimensions(o);
             double denom = o.dot(o);
             if (denom < 1e-12) throw new ArithmeticException("Cannot project onto a zero vector");
             return o.mul(this.dot(o) / denom);
@@ -73,13 +97,13 @@ public class Main {
 
         // Checks if two vectors are perpendicular
         boolean isOrthogonalTo(Vector o) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            checkDimensions(o);
             return Math.abs(this.dot(o)) < 1e-9;
         }
 
         // Linear interpolation between the current vector and vector o by factor t
         Vector lerp(Vector o, double t) {
-            if (this.dim != o.dim) throw new IllegalArgumentException("Vector dimensions must match");
+            checkDimensions(o);
             double[] res = new double[this.dim];
             for (int i = 0; i < this.dim; i++) {
                 res[i] = this.v[i] + (o.v[i] - this.v[i]) * t;
