@@ -1,3 +1,4 @@
+import java.util.Arrays;
 import java.util.Locale;
 
 public class Main {
@@ -95,6 +96,13 @@ public class Main {
             return o.mul(this.dot(o) / denom);
         }
 
+        // Reflects the current vector off a surface with the given normal vector
+        Vector reflect(Vector normal) {
+            checkDimensions(normal);
+            Vector n = normal.normalize();
+            return this.sub(n.mul(2.0 * this.dot(n)));
+        }
+
         // Checks if two vectors are perpendicular
         boolean isOrthogonalTo(Vector o) {
             checkDimensions(o);
@@ -119,6 +127,26 @@ public class Main {
         }
 
         @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Vector other)) return false;
+            if (this.dim != other.dim) return false;
+            for (int i = 0; i < this.dim; i++) {
+                if (Math.abs(this.v[i] - other.v[i]) > 1e-9) return false;
+            }
+            return true;
+        }
+
+        @Override
+        public int hashCode() {
+            long[] rounded = new long[dim];
+            for (int i = 0; i < dim; i++) {
+                rounded[i] = Math.round(v[i] * 1e9);
+            }
+            return Arrays.hashCode(rounded);
+        }
+
+        @Override
         public String toString() {
             StringBuilder sb = new StringBuilder("(");
             for (int i = 0; i < dim; i++) {
@@ -127,5 +155,15 @@ public class Main {
             }
             return sb.append(")").toString();
         }
+    }
+
+    public static void main(String[] args) {
+        Vector a = new Vector(1, -1, 0);
+        Vector normal = new Vector(0, 1, 0);
+        Vector reflected = a.reflect(normal);
+
+        System.out.println("Vector: " + a);
+        System.out.println("Reflected: " + reflected);
+        System.out.println("Equals (1, 1, 0): " + reflected.equals(new Vector(1, 1, 0)));
     }
 }
