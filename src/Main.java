@@ -76,6 +76,18 @@ public class Main {
             return this.mul(1.0 / n);
         }
 
+        // Limits the vector's magnitude to maxLength while preserving its direction
+        Vector clampMagnitude(double maxLength) {
+            if (maxLength < 0) {
+                throw new IllegalArgumentException("Max length cannot be negative");
+            }
+            double n = norm();
+            if (n > maxLength) {
+                return this.mul(maxLength / n);
+            }
+            return new Vector(this.v);
+        }
+
         double angle(Vector o) {
             checkDimensions(o);
             double denom = this.norm() * o.norm();
@@ -107,6 +119,15 @@ public class Main {
         boolean isOrthogonalTo(Vector o) {
             checkDimensions(o);
             return Math.abs(this.dot(o)) < 1e-9;
+        }
+
+        // Checks if two non-zero vectors are parallel (collinear)
+        boolean isParallelTo(Vector o) {
+            checkDimensions(o);
+            double denom = this.norm() * o.norm();
+            if (denom < 1e-12) return false;
+            double cos = Math.abs(this.dot(o) / denom);
+            return Math.abs(cos - 1.0) < 1e-9;
         }
 
         // Linear interpolation between the current vector and vector o by factor t
@@ -165,5 +186,13 @@ public class Main {
         System.out.println("Vector: " + a);
         System.out.println("Reflected: " + reflected);
         System.out.println("Equals (1, 1, 0): " + reflected.equals(new Vector(1, 1, 0)));
+
+        // Testing new methods
+        Vector velocity = new Vector(6, 8, 0); // length = 10
+        Vector clamped = velocity.clampMagnitude(5.0);
+        System.out.println("Clamped velocity: " + clamped + " (norm: " + clamped.norm() + ")");
+
+        Vector parallelVec = new Vector(-3, -4, 0);
+        System.out.println("Is parallel: " + velocity.isParallelTo(parallelVec));
     }
 }
