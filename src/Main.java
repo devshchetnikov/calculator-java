@@ -70,6 +70,16 @@ public class Main {
             return this.sub(o).norm();
         }
 
+        // Manhattan (L1) distance between two vectors
+        double manhattanDistanceTo(Vector o) {
+            checkDimensions(o);
+            double sum = 0;
+            for (int i = 0; i < this.dim; i++) {
+                sum += Math.abs(this.v[i] - o.v[i]);
+            }
+            return sum;
+        }
+
         Vector normalize() {
             double n = norm();
             if (n < 1e-12) throw new ArithmeticException("Cannot normalize a zero vector");
@@ -86,6 +96,19 @@ public class Main {
                 return this.mul(maxLength / n);
             }
             return new Vector(this.v);
+        }
+
+        // Rotates a 2D vector counter-clockwise by a given angle in radians
+        Vector rotate2D(double angleRadians) {
+            if (this.dim != 2) {
+                throw new UnsupportedOperationException("2D rotation is only defined for 2D vectors");
+            }
+            double cos = Math.cos(angleRadians);
+            double sin = Math.sin(angleRadians);
+            return new Vector(
+                this.v[0] * cos - this.v[1] * sin,
+                this.v[0] * sin + this.v[1] * cos
+            );
         }
 
         double angle(Vector o) {
@@ -187,12 +210,20 @@ public class Main {
         System.out.println("Reflected: " + reflected);
         System.out.println("Equals (1, 1, 0): " + reflected.equals(new Vector(1, 1, 0)));
 
-        // Testing new methods
-        Vector velocity = new Vector(6, 8, 0); // length = 10
+        Vector velocity = new Vector(6, 8, 0);
         Vector clamped = velocity.clampMagnitude(5.0);
         System.out.println("Clamped velocity: " + clamped + " (norm: " + clamped.norm() + ")");
 
         Vector parallelVec = new Vector(-3, -4, 0);
         System.out.println("Is parallel: " + velocity.isParallelTo(parallelVec));
+
+        // Testing added methods
+        Vector dir2D = new Vector(1, 0);
+        Vector rotated = dir2D.rotate2D(Math.PI / 2); // 90 degrees
+        System.out.println("Rotated 2D vector: " + rotated);
+
+        Vector p1 = new Vector(1, 2, 3);
+        Vector p2 = new Vector(4, 6, 3);
+        System.out.println("Manhattan distance: " + p1.manhattanDistanceTo(p2));
     }
 }
