@@ -41,6 +41,14 @@ public class Main {
             return new Vector(res);
         }
 
+        // Element-wise (Hadamard) product of two vectors
+        Vector hadamard(Vector o) {
+            checkDimensions(o);
+            double[] res = new double[this.dim];
+            for (int i = 0; i < this.dim; i++) res[i] = this.v[i] * o.v[i];
+            return new Vector(res);
+        }
+
         double dot(Vector o) {
             checkDimensions(o);
             double sum = 0;
@@ -80,6 +88,16 @@ public class Main {
             return sum;
         }
 
+        // Chebyshev (L-infinity) distance between two vectors
+        double chebyshevDistanceTo(Vector o) {
+            checkDimensions(o);
+            double maxDiff = 0;
+            for (int i = 0; i < this.dim; i++) {
+                maxDiff = Math.max(maxDiff, Math.abs(this.v[i] - o.v[i]));
+            }
+            return maxDiff;
+        }
+
         Vector normalize() {
             double n = norm();
             if (n < 1e-12) throw new ArithmeticException("Cannot normalize a zero vector");
@@ -111,12 +129,16 @@ public class Main {
             );
         }
 
-        double angle(Vector o) {
+        // Cosine similarity between two vectors in range [-1, 1]
+        double cosineSimilarity(Vector o) {
             checkDimensions(o);
             double denom = this.norm() * o.norm();
-            if (denom < 1e-12) throw new ArithmeticException("Cannot compute angle with a zero vector");
-            double cos = Math.max(-1.0, Math.min(1.0, this.dot(o) / denom));
-            return Math.acos(cos);
+            if (denom < 1e-12) throw new ArithmeticException("Cannot compute cosine similarity with a zero vector");
+            return Math.max(-1.0, Math.min(1.0, this.dot(o) / denom));
+        }
+
+        double angle(Vector o) {
+            return Math.acos(cosineSimilarity(o));
         }
 
         double angleDegrees(Vector o) {
@@ -217,7 +239,6 @@ public class Main {
         Vector parallelVec = new Vector(-3, -4, 0);
         System.out.println("Is parallel: " + velocity.isParallelTo(parallelVec));
 
-        // Testing added methods
         Vector dir2D = new Vector(1, 0);
         Vector rotated = dir2D.rotate2D(Math.PI / 2); // 90 degrees
         System.out.println("Rotated 2D vector: " + rotated);
@@ -225,5 +246,10 @@ public class Main {
         Vector p1 = new Vector(1, 2, 3);
         Vector p2 = new Vector(4, 6, 3);
         System.out.println("Manhattan distance: " + p1.manhattanDistanceTo(p2));
+
+        // Testing newly added methods
+        System.out.println("Chebyshev distance: " + p1.chebyshevDistanceTo(p2));
+        System.out.println("Hadamard product: " + p1.hadamard(p2));
+        System.out.println("Cosine similarity: " + velocity.cosineSimilarity(parallelVec));
     }
 }
