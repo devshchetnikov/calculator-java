@@ -15,6 +15,14 @@ public class Main {
             this.v = values.clone();
         }
 
+        // Factory method to create a zero vector of a given dimension
+        static Vector zero(int dim) {
+            if (dim <= 0) {
+                throw new IllegalArgumentException("Dimension must be positive");
+            }
+            return new Vector(new double[dim]);
+        }
+
         private void checkDimensions(Vector o) {
             if (o == null || this.dim != o.dim) {
                 throw new IllegalArgumentException("Vector dimensions must match");
@@ -185,6 +193,20 @@ public class Main {
             return new Vector(res);
         }
 
+        // Spherical linear interpolation between two vectors by factor t
+        Vector slerp(Vector o, double t) {
+            checkDimensions(o);
+            double dot = this.cosineSimilarity(o);
+            double theta = Math.acos(dot);
+            if (Math.abs(theta) < 1e-9) {
+                return this.lerp(o, t);
+            }
+            double sinTheta = Math.sin(theta);
+            double w1 = Math.sin((1.0 - t) * theta) / sinTheta;
+            double w2 = Math.sin(t * theta) / sinTheta;
+            return this.mul(w1).add(o.mul(w2));
+        }
+
         private static String formatDouble(double val) {
             if (Math.abs(val - Math.rint(val)) < 1e-9) {
                 return String.valueOf((long) Math.rint(val));
@@ -247,9 +269,9 @@ public class Main {
         Vector p2 = new Vector(4, 6, 3);
         System.out.println("Manhattan distance: " + p1.manhattanDistanceTo(p2));
 
-        // Testing newly added methods
         System.out.println("Chebyshev distance: " + p1.chebyshevDistanceTo(p2));
         System.out.println("Hadamard product: " + p1.hadamard(p2));
         System.out.println("Cosine similarity: " + velocity.cosineSimilarity(parallelVec));
-    }
-}
+
+        // Testing newly added methods
+        Vector zero3D = Vector.zero(3);
