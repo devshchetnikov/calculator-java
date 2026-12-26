@@ -81,6 +81,11 @@ public class Main {
             return Math.sqrt(this.dot(this));
         }
 
+        // Checks if the vector is effectively a zero vector
+        boolean isZero() {
+            return norm() < 1e-12;
+        }
+
         // Euclidean distance between two vectors
         double distanceTo(Vector o) {
             return this.sub(o).norm();
@@ -271,7 +276,3 @@ public class Main {
 
         System.out.println("Chebyshev distance: " + p1.chebyshevDistanceTo(p2));
         System.out.println("Hadamard product: " + p1.hadamard(p2));
-        System.out.println("Cosine similarity: " + velocity.cosineSimilarity(parallelVec));
-
-        // Testing newly added methods
-        Vector zero3D = Vector.zero(3);
