@@ -77,6 +77,13 @@ public class Main {
             );
         }
 
+        // Scalar triple product: this · (b × c) for 3D vectors
+        double tripleProduct(Vector b, Vector c) {
+            checkDimensions(b);
+            checkDimensions(c);
+            return this.dot(b.cross(c));
+        }
+
         double norm() {
             return Math.sqrt(this.dot(this));
         }
@@ -272,7 +279,3 @@ public class Main {
 
         Vector p1 = new Vector(1, 2, 3);
         Vector p2 = new Vector(4, 6, 3);
-        System.out.println("Manhattan distance: " + p1.manhattanDistanceTo(p2));
-
-        System.out.println("Chebyshev distance: " + p1.chebyshevDistanceTo(p2));
-        System.out.println("Hadamard product: " + p1.hadamard(p2));
