@@ -173,6 +173,11 @@ public class Main {
             return o.mul(this.dot(o) / denom);
         }
 
+        // Orthogonal rejection of the current vector from vector o (component perpendicular to o)
+        Vector rejectFrom(Vector o) {
+            return this.sub(this.projectOnto(o));
+        }
+
         // Reflects the current vector off a surface with the given normal vector
         Vector reflect(Vector normal) {
             checkDimensions(normal);
@@ -275,7 +280,3 @@ public class Main {
 
         Vector dir2D = new Vector(1, 0);
         Vector rotated = dir2D.rotate2D(Math.PI / 2); // 90 degrees
-        System.out.println("Rotated 2D vector: " + rotated);
-
-        Vector p1 = new Vector(1, 2, 3);
-        Vector p2 = new Vector(4, 6, 3);
