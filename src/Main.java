@@ -185,6 +185,21 @@ public class Main {
             return this.sub(n.mul(2.0 * this.dot(n)));
         }
 
+        // Refracts the current incident vector through a surface using Snell's law (eta = n1 / n2)
+        // Returns a zero vector in case of total internal reflection
+        Vector refract(Vector normal, double eta) {
+            checkDimensions(normal);
+            Vector i = this.normalize();
+            Vector n = normal.normalize();
+            double cosI = -n.dot(i);
+            double sinT2 = eta * eta * (1.0 - cosI * cosI);
+            if (sinT2 > 1.0) {
+                return Vector.zero(this.dim);
+            }
+            double cosT = Math.sqrt(1.0 - sinT2);
+            return i.mul(eta).add(n.mul(eta * cosI - cosT));
+        }
+
         // Checks if two vectors are perpendicular
         boolean isOrthogonalTo(Vector o) {
             checkDimensions(o);
@@ -265,18 +280,3 @@ public class Main {
     public static void main(String[] args) {
         Vector a = new Vector(1, -1, 0);
         Vector normal = new Vector(0, 1, 0);
-        Vector reflected = a.reflect(normal);
-
-        System.out.println("Vector: " + a);
-        System.out.println("Reflected: " + reflected);
-        System.out.println("Equals (1, 1, 0): " + reflected.equals(new Vector(1, 1, 0)));
-
-        Vector velocity = new Vector(6, 8, 0);
-        Vector clamped = velocity.clampMagnitude(5.0);
-        System.out.println("Clamped velocity: " + clamped + " (norm: " + clamped.norm() + ")");
-
-        Vector parallelVec = new Vector(-3, -4, 0);
-        System.out.println("Is parallel: " + velocity.isParallelTo(parallelVec));
-
-        Vector dir2D = new Vector(1, 0);
-        Vector rotated = dir2D.rotate2D(Math.PI / 2); // 90 degrees
