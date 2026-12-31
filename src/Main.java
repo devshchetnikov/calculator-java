@@ -149,6 +149,22 @@ public class Main {
             );
         }
 
+        // Rotates a 3D vector around a given axis by angleRadians using Rodrigues' rotation formula
+        Vector rotate3D(Vector axis, double angleRadians) {
+            if (this.dim != 3) {
+                throw new UnsupportedOperationException("3D rotation is only defined for 3D vectors");
+            }
+            checkDimensions(axis);
+            Vector k = axis.normalize();
+            double cos = Math.cos(angleRadians);
+            double sin = Math.sin(angleRadians);
+
+            Vector term1 = this.mul(cos);
+            Vector term2 = k.cross(this).mul(sin);
+            Vector term3 = k.mul(k.dot(this) * (1.0 - cos));
+            return term1.add(term2).add(term3);
+        }
+
         // Cosine similarity between two vectors in range [-1, 1]
         double cosineSimilarity(Vector o) {
             checkDimensions(o);
@@ -259,24 +275,3 @@ public class Main {
 
         @Override
         public int hashCode() {
-            long[] rounded = new long[dim];
-            for (int i = 0; i < dim; i++) {
-                rounded[i] = Math.round(v[i] * 1e9);
-            }
-            return Arrays.hashCode(rounded);
-        }
-
-        @Override
-        public String toString() {
-            StringBuilder sb = new StringBuilder("(");
-            for (int i = 0; i < dim; i++) {
-                sb.append(formatDouble(v[i]));
-                if (i < dim - 1) sb.append(", ");
-            }
-            return sb.append(")").toString();
-        }
-    }
-
-    public static void main(String[] args) {
-        Vector a = new Vector(1, -1, 0);
-        Vector normal = new Vector(0, 1, 0);
