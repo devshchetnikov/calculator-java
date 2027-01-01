@@ -181,6 +181,14 @@ public class Main {
             return Math.toDegrees(angle(o));
         }
 
+        // Scalar projection (component) of the current vector onto vector o
+        double scalarProjectionOnto(Vector o) {
+            checkDimensions(o);
+            double normO = o.norm();
+            if (normO < 1e-12) throw new ArithmeticException("Cannot project onto a zero vector");
+            return this.dot(o) / normO;
+        }
+
         // Orthogonal projection of the current vector onto vector o
         Vector projectOnto(Vector o) {
             checkDimensions(o);
@@ -255,23 +263,9 @@ public class Main {
             return this.mul(w1).add(o.mul(w2));
         }
 
-        private static String formatDouble(double val) {
-            if (Math.abs(val - Math.rint(val)) < 1e-9) {
-                return String.valueOf((long) Math.rint(val));
+        // Orthonormalizes a set of linearly independent vectors using the Gram-Schmidt process
+        static Vector[] gramSchmidt(Vector... vectors) {
+            if (vectors == null || vectors.length == 0) {
+                throw new IllegalArgumentException("At least one vector is required");
             }
-            return String.format(Locale.US, "%.4f", val).replaceAll("0+$", "").replaceAll("\\.$", "");
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj) return true;
-            if (!(obj instanceof Vector other)) return false;
-            if (this.dim != other.dim) return false;
-            for (int i = 0; i < this.dim; i++) {
-                if (Math.abs(this.v[i] - other.v[i]) > 1e-9) return false;
-            }
-            return true;
-        }
-
-        @Override
-        public int hashCode() {
+            Vector[] basis = new Vector[vectors.length];
