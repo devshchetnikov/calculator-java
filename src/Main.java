@@ -263,9 +263,10 @@ public class Main {
             return this.mul(w1).add(o.mul(w2));
         }
 
-        // Orthonormalizes a set of linearly independent vectors using the Gram-Schmidt process
-        static Vector[] gramSchmidt(Vector... vectors) {
-            if (vectors == null || vectors.length == 0) {
-                throw new IllegalArgumentException("At least one vector is required");
+        // NEW: Moves the current vector towards target by at most maxDistanceDelta
+        Vector moveTowards(Vector target, double maxDistanceDelta) {
+            checkDimensions(target);
+            if (maxDistanceDelta < 0) {
+                throw new IllegalArgumentException("Max distance delta cannot be negative");
             }
-            Vector[] basis = new Vector[vectors.length];
+            Vector diff = target.sub(this);
